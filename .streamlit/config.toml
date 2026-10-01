@@ -1,0 +1,10 @@
+[theme]
+base = "light"
+primaryColor = "#2F6B4F"            # date-palm green
+backgroundColor = "#FAF7F2"         # warm sand
+secondaryBackgroundColor = "#EFE8DC"
+textColor = "#1F2A2E"
+font = "sans serif"
+
+[server]
+maxUploadSize = 5                   # MB — a year of daily rows is a few KB
