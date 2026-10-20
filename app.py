@@ -36,12 +36,13 @@ with st.sidebar:
         auth.logout()
 
 nav = st.navigation({
-    "": [st.Page("pages/home.py", title="Home", icon="🏠", default=True)],
-    "Your answers": [st.Page("pages/profile.py", title="Profile", icon="📝"),
-                     st.Page("pages/activity.py", title="Apple Watch activity", icon="⌚")],
-    "Results": [st.Page("pages/assessment.py", title="Assessment & what-if", icon="📊"),
-                st.Page("pages/history.py", title="History", icon="🗂️"),
-                st.Page("pages/uae_context.py", title="UAE context", icon="🇦🇪")],
-    "Account": [st.Page("pages/account.py", title="Account & data", icon="⚙️")],
+    "": [st.Page("app_pages/home.py", title="Home", icon="🏠", default=True)],
+    "Your answers": [st.Page("app_pages/profile.py", title="Profile", icon="📝"),
+                     st.Page("app_pages/activity.py", title="Apple Watch activity", icon="⌚")],
+    "Results": [st.Page("app_pages/assessment.py", title="Assessment & what-if", icon="📊"),
+                st.Page("app_pages/history.py", title="History", icon="🗂️"),
+                st.Page("app_pages/uae_context.py", title="UAE context", icon="🇦🇪")],
+    "Account": [st.Page("app_pages/account.py", title="Account & data", icon="⚙️")],
+    "Reviewer": [st.Page("app_pages/physician_view.py", title="Reviewer summary", icon="👩‍⚕️")],
 })
 nav.run()

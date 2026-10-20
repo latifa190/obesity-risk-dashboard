@@ -11,3 +11,4 @@ SQLAlchemy==2.1.1
 psycopg2-binary>=2.9
 altair>=5
 cryptography==48.0.1
+plotly==7.1.0

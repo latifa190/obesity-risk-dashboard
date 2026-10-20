@@ -20,12 +20,12 @@ c2.metric("Valid watch days (last 4 weeks)", len(valid))
 c3.metric("Assessments saved", len(db_call(store.get_history)))
 
 if latest:
-    render_result(latest)
-    st.page_link("pages/assessment.py", label="Update assessment or try what-if →")
+    render_result(latest, detailed=False)
+    st.page_link("app_pages/assessment.py", label="Update assessment or try what-if →")
 else:
     st.info("You don't have an assessment yet.")
     if missing:
-        st.page_link("pages/profile.py", label="Start with your profile →")
+        st.page_link("app_pages/profile.py", label="Start with your profile →")
     else:
-        st.page_link("pages/assessment.py", label="Run your first assessment →")
+        st.page_link("app_pages/assessment.py", label="Run your first assessment →")
 st.caption(DISCLAIMER)
