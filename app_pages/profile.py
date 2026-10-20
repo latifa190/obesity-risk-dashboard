@@ -50,4 +50,4 @@ if submitted:
     else:
         db_call(store.save_profile, answers)
         st.success("Profile saved.")
-        st.page_link("pages/assessment.py", label="Go to your assessment →")
+        st.page_link("app_pages/assessment.py", label="Go to your assessment →")
