@@ -48,3 +48,12 @@ alter table users          enable row level security;
 alter table profiles       enable row level security;
 alter table activity_days  enable row level security;
 alter table assessments    enable row level security;
+
+-- Successful reviewer unlocks only. No password, email, user ID, or IP is stored.
+-- Only the trusted application backend should insert or read these events.
+create table if not exists reviewer_access_events (
+    id        serial primary key,
+    timestamp timestamptz not null
+);
+alter table reviewer_access_events enable row level security;
+
