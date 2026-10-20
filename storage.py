@@ -12,9 +12,10 @@ Works with Postgres (Supabase/Neon) in production and SQLite for local tests.
 from __future__ import annotations
 
 import datetime as dt
+import math
 
 from sqlalchemy import (JSON, Boolean, Column, Date, DateTime, Float, ForeignKey,
-                        Integer, MetaData, String, Table, create_engine, delete,
+                        Integer, MetaData, String, Table, create_engine, delete, event, func,
                         insert, select, update)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
@@ -63,6 +64,14 @@ assessments = Table(
     Column("model_version", String(32)),
 )
 
+# A reviewer access event stores no account ID, password, or IP address.
+reviewer_access_events = Table(
+    "reviewer_access_events", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("timestamp", DateTime(timezone=True), nullable=False),
+)
+
+
 PROFILE_COLUMNS = schema.PROFILE_FEATURES + ["usual_activity_level"]
 
 
@@ -75,6 +84,12 @@ def make_engine(url: str) -> Engine:
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
     engine = create_engine(url, **kwargs)
+    if engine.dialect.name == "sqlite":
+        @event.listens_for(engine, "connect")
+        def _enable_foreign_keys(dbapi_connection, connection_record):
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
     return engine
 
 
@@ -123,6 +138,9 @@ class UserStore:
         problems = schema.validate_answers(values, schema.PROFILE_FEATURES)
         if problems:
             raise schema.SchemaError("; ".join(problems))
+        activity_errors = schema.validate_answers({"faf": values["usual_activity_level"]}, ["faf"])
+        if activity_errors:
+            raise schema.SchemaError("; ".join(activity_errors))
         values["last_edited"] = _now()
 
         def fn(conn):
@@ -143,7 +161,22 @@ class UserStore:
 
     # -- activity -----------------------------------------------------------
     def save_activity_days(self, days: list[dict]) -> None:
-        """Insert parsed days; a re-imported date replaces the earlier row."""
+        """Store already-parsed days supplied by the activity module.
+
+        Parsing and deciding which days are valid belong to Member 3.
+        """
+        for day in days:
+            if not isinstance(day.get("date"), dt.date) or isinstance(day.get("date"), dt.datetime):
+                raise ValueError("Activity date must be a date object")
+            for key in ("steps", "exercise_minutes"):
+                value = day.get(key)
+                if (isinstance(value, bool) or not isinstance(value, (int, float))
+                        or not math.isfinite(value) or value < 0):
+                    raise ValueError(f"Invalid {key} in activity record")
+            if not float(day["steps"]).is_integer():
+                raise ValueError("Activity steps must be a whole number")
+            if not isinstance(day.get("valid_day"), bool):
+                raise ValueError("valid_day must be boolean")
         def fn(conn):
             for d in days:
                 conn.execute(delete(activity_days).where(
@@ -163,6 +196,44 @@ class UserStore:
 
     # -- assessments (insert-only) -----------------------------------------
     def save_assessment(self, result: dict) -> None:
+        """Persist a confirmed real assessment; what-if never calls this."""
+        required = ("activity_level_used", "activity_source", "activity_days_used",
+                    "predicted_class", "probabilities", "confidence_label",
+                    "top_factors", "model_version")
+        missing = [key for key in required if key not in result]
+        if missing:
+            raise ValueError("Missing assessment fields: " + ", ".join(missing))
+        errors = schema.validate_answers({"faf": result["activity_level_used"]}, ["faf"])
+        if errors:
+            raise schema.SchemaError("; ".join(errors))
+        if result["activity_source"] not in {"typed", "watch"}:
+            raise ValueError("Invalid activity source")
+        days = result["activity_days_used"]
+        if isinstance(days, bool) or not isinstance(days, int) or days < 0:
+            raise ValueError("Invalid number of activity days")
+        if result["activity_source"] == "typed" and days != 0:
+            raise ValueError("Self-reported activity must have zero watch days")
+        if result["predicted_class"] not in schema.CATEGORY_LABELS:
+            raise ValueError("Unknown predicted category")
+        probs = result["probabilities"]
+        if not isinstance(probs, dict) or set(probs) != set(schema.CATEGORY_LABELS):
+            raise ValueError("Expected probabilities for all seven categories")
+        if any(isinstance(p, bool) or not isinstance(p, (int, float)) or
+               not math.isfinite(p) or not 0 <= p <= 1 for p in probs.values()):
+            raise ValueError("Invalid category probabilities")
+        if not math.isclose(sum(probs.values()), 1.0, abs_tol=1e-5):
+            raise ValueError("Category probabilities must sum to one")
+        if result["confidence_label"] not in {"Low", "Moderate", "High"}:
+            raise ValueError("Invalid confidence label")
+        if not isinstance(result["top_factors"], list):
+            raise ValueError("top_factors must be a list")
+        if not isinstance(result["model_version"], str) or not result["model_version"]:
+            raise ValueError("model_version is required")
+        snapshot = result.get("profile_snapshot")
+        if snapshot is not None:
+            errors = schema.validate_answers(snapshot)
+            if errors:
+                raise schema.SchemaError("; ".join(errors))
         def fn(conn):
             conn.execute(insert(assessments).values(
                 user_id=self.user_id, timestamp=_now(),
@@ -202,3 +273,59 @@ class UserStore:
                 conn.execute(delete(t).where(t.c.user_id == self.user_id))
             conn.execute(delete(users).where(users.c.user_id == self.user_id))
         self._run(fn)
+
+
+class ReviewerStore:
+    """Aggregate-only reporting service.
+
+    IMPORTANT: only create/use this service after the Streamlit reviewer page
+    has verified its reviewer password. Do not expose this service to ordinary
+    user pages or place it on UserStore, which is user-scoped.
+    """
+
+    def __init__(self, engine: Engine):
+        self._engine = engine
+
+    def get_all_assessments_summary(self) -> dict:
+        """Return only totals, seven category counts, and high-confidence fraction.
+
+        total_users counts distinct users WITH saved assessments, not every
+        registered user. High-confidence fraction uses the stored 'High' label.
+        """
+        try:
+            with self._engine.connect() as conn:
+                total_assessments = conn.execute(
+                    select(func.count()).select_from(assessments)
+                ).scalar_one()
+                total_users = conn.execute(
+                    select(func.count(func.distinct(assessments.c.user_id)))
+                ).scalar_one()
+                counts = {category: 0 for category in schema.CATEGORY_LABELS}
+                category_rows = conn.execute(
+                    select(assessments.c.predicted_class, func.count())
+                    .group_by(assessments.c.predicted_class)
+                ).all()
+                for category, n in category_rows:
+                    if category in counts:
+                        counts[category] = n
+                high_count = conn.execute(
+                    select(func.count()).select_from(assessments)
+                    .where(assessments.c.confidence_label == "High")
+                ).scalar_one()
+            return {
+                "total_users": total_users,
+                "total_assessments": total_assessments,
+                "category_counts": counts,
+                "avg_confidence_high_pct": (high_count / total_assessments
+                                            if total_assessments else 0.0),
+            }
+        except SQLAlchemyError as e:
+            raise StorageError("Could not read reviewer summary") from e
+
+    def log_successful_access(self) -> None:
+        """Call only after successful password verification (never log secrets)."""
+        try:
+            with self._engine.begin() as conn:
+                conn.execute(insert(reviewer_access_events).values(timestamp=_now()))
+        except SQLAlchemyError as e:
+            raise StorageError("Could not record reviewer access") from e
