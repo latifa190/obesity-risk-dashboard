@@ -8,6 +8,8 @@ storage.UserStore to that id.
 """
 from __future__ import annotations
 
+import hmac
+
 import streamlit as st
 
 import inference
@@ -70,6 +72,7 @@ def login_screen() -> None:
 
 
 def logout() -> None:
+    lock_reviewer()
     if dev_auth_enabled():
         st.session_state.clear()
         st.rerun()
@@ -99,3 +102,56 @@ def get_store() -> storage.UserStore:
         st.stop()
     store = storage.UserStore(get_engine(), uid)
     return store
+
+
+# -- Reviewer access (shared-password prototype only) ----------------------
+# The password stays in Streamlit secrets and is never stored in the database.
+# ReviewerStore is separate from UserStore so ordinary pages stay user-scoped.
+_REVIEWER_SESSION_KEY = "_member2_reviewer_user"
+
+
+def _reviewer_password() -> str | None:
+    password = _secret("app", "reviewer_password")
+    return password if isinstance(password, str) and password.strip() else None
+
+
+def is_reviewer_unlocked() -> bool:
+    """Access is session-scoped and tied to the currently signed-in user."""
+    uid = current_user_id()
+    return bool(uid and st.session_state.get(_REVIEWER_SESSION_KEY) == uid)
+
+
+def lock_reviewer() -> None:
+    """Remove reviewer authorization from this Streamlit session."""
+    st.session_state.pop(_REVIEWER_SESSION_KEY, None)
+    # Drop compatibility with any older page that used this unbound flag.
+    st.session_state.pop("reviewer_unlocked", None)
+
+
+def unlock_reviewer(entered_password: str) -> bool:
+    """Check configured password; log a successful unlock once per session.
+
+    Returns False for missing/incorrect passwords. Raises StorageError if
+    access cannot be logged, so a reviewer is never unlocked without a log.
+    """
+    if not is_logged_in():
+        lock_reviewer()
+        return False
+    password = _reviewer_password()
+    if not password or not isinstance(entered_password, str):
+        return False
+    if not hmac.compare_digest(entered_password, password):
+        return False
+    if is_reviewer_unlocked():
+        return True
+    # No session authorization until durable logging succeeds.
+    storage.ReviewerStore(get_engine()).log_successful_access()
+    st.session_state[_REVIEWER_SESSION_KEY] = current_user_id()
+    return True
+
+
+def get_reviewer_store() -> storage.ReviewerStore:
+    """Get aggregate-only queries after an authenticated reviewer unlock."""
+    if not is_reviewer_unlocked():
+        raise PermissionError("Reviewer access has not been authorized")
+    return storage.ReviewerStore(get_engine())
