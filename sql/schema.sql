@@ -49,11 +49,40 @@ alter table profiles       enable row level security;
 alter table activity_days  enable row level security;
 alter table assessments    enable row level security;
 
--- Successful reviewer unlocks only. No password, email, user ID, or IP is stored.
--- Only the trusted application backend should insert or read these events.
-create table if not exists reviewer_access_events (
-    id        serial primary key,
-    timestamp timestamptz not null
+-- Patient-controlled physician sharing (see storage.py / app_pages/physician.py).
+create table if not exists physician_shares (
+    id               serial primary key,
+    patient_user_id  varchar(255) not null references users(user_id),
+    patient_label    varchar(120) not null,
+    physician_email  varchar(320) not null,
+    created_at       timestamptz not null,
+    revoked_at       timestamptz
 );
-alter table reviewer_access_events enable row level security;
+create index if not exists ix_physician_shares_patient_user_id on physician_shares(patient_user_id);
+create index if not exists ix_physician_shares_physician_email on physician_shares(physician_email);
 
+create table if not exists physician_reviews (
+    id                 serial primary key,
+    assessment_id      integer not null references assessments(id),
+    patient_user_id    varchar(255) not null references users(user_id),
+    physician_user_id  varchar(255) not null,
+    physician_email    varchar(320) not null,
+    note               varchar(500) not null,
+    reviewed_at        timestamptz not null
+);
+create index if not exists ix_physician_reviews_assessment_id on physician_reviews(assessment_id);
+create index if not exists ix_physician_reviews_patient_user_id on physician_reviews(patient_user_id);
+
+create table if not exists physician_access_events (
+    id                 serial primary key,
+    physician_user_id  varchar(255) not null,
+    patient_user_id    varchar(255) not null,
+    timestamp          timestamptz not null
+);
+
+alter table physician_shares        enable row level security;
+alter table physician_reviews       enable row level security;
+alter table physician_access_events enable row level security;
+
+-- Old shared-password reviewer log (no longer used by the app):
+-- drop table if exists reviewer_access_events;
