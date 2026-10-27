@@ -150,7 +150,9 @@ def get_physician_store() -> storage.PhysicianStore:
 def phone_upload_config() -> dict | None:
     """Endpoint + public API key the iPhone Shortcut posts to, from secrets
     [phone_upload]. Returns None when the feature isn't configured."""
-    url = str(_secret("phone_upload", "supabase_url", "") or "").rstrip("/")
+    url = str(_secret("phone_upload", "supabase_url", "") or "").strip().rstrip("/")
+    if url.endswith("/rest/v1"):          # accept the Data API URL as well as the project URL
+        url = url[: -len("/rest/v1")]
     key = str(_secret("phone_upload", "api_key", "") or "")
     if not url.startswith("https://") or not key:
         return None
