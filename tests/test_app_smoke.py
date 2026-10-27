@@ -9,6 +9,8 @@ from conftest import ROOT
 
 @pytest.fixture
 def app(tmp_path):
+    import streamlit as st
+    st.cache_resource.clear()        # fresh DB engine per test (get_engine is cached)
     os.chdir(ROOT)
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
     at.secrets["app"] = {"dev_auth": True}
@@ -24,26 +26,63 @@ def test_login_profile_and_assessment_flow(app):
     assert not at.exception
     assert any("Hi" in t.value for t in at.title)
 
-    at.switch_page("pages/profile.py").run()
+    at.switch_page("app_pages/profile.py").run()
     assert not at.exception
     sb = at.selectbox
     at.number_input[0].set_value(23)
     for box in sb:
         box.select_index(1)
-    at.button[-1].click().run()                     # Save profile
+    next(b for b in at.button if b.label == "Save profile").click().run()
     assert not at.exception
     assert any("Profile saved" in s.value for s in at.success)
 
-    at.switch_page("pages/assessment.py").run()
+    at.switch_page("app_pages/assessment.py").run()
     btn = next(b for b in at.button if b.label == "Update assessment")
     assert not btn.disabled
     btn.click().run()
     assert not at.exception
-    assert any(m.label == "Most likely category" for m in at.metric)
+    assert any(c.value == "Most likely category" for c in at.caption)
 
     # what-if: change activity, nothing new saved
     at.selectbox(key="wi_faf").select_index(3).run()
     assert not at.exception
-    at.switch_page("pages/history.py").run()
+    at.switch_page("app_pages/history.py").run()
     assert not at.exception
     assert len(at.dataframe) == 1 and len(at.dataframe[0].value) == 1
+
+
+def test_assessment_page_with_empty_profile_does_not_crash(app):
+    at = app.run()
+    at.button[0].click().run()
+    at.switch_page("app_pages/assessment.py").run()
+    assert not at.exception
+    assert any("Complete your profile" in w.value for w in at.warning)
+
+
+def test_physician_sees_only_shared_patient(app):
+    app.secrets["app"] = {"dev_auth": True,
+                          "physician_emails": ["test-physician@example.com"]}
+    at = app.run()
+    at.button[0].click().run()                      # test-user-a
+    at.switch_page("app_pages/account.py").run()
+    at.text_input[0].set_value("test-physician@example.com")
+    next(b for b in at.button if b.label == "Share").click().run()
+    assert not at.exception
+    assert any("Shared with" in s.value for s in at.success)
+
+    at.session_state["dev_user"] = "test-physician"
+    at.run()                                        # nav now includes the physician page
+    at.switch_page("app_pages/physician.py").run()
+    assert not at.exception
+    assert any("My patients" in t.value for t in at.title)
+    assert len(at.selectbox) == 1 and len(at.selectbox[0].options) == 1
+    with pytest.raises(ValueError):                # physicians get the focused view only
+        at.switch_page("app_pages/profile.py")
+
+
+def test_non_physician_cannot_open_physician_page(app):
+    at = app.run()
+    at.button[0].click().run()
+    with pytest.raises(Exception):                 # not in st.navigation for non-physicians
+        at.switch_page("app_pages/physician.py").run()
+        assert at.exception
