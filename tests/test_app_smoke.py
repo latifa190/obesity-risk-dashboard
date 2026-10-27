@@ -86,3 +86,23 @@ def test_non_physician_cannot_open_physician_page(app):
     with pytest.raises(Exception):                 # not in st.navigation for non-physicians
         at.switch_page("app_pages/physician.py").run()
         assert at.exception
+
+
+def test_phone_link_on_account_page(app):
+    app.secrets["phone_upload"] = {"supabase_url": "https://example-ref.supabase.co",
+                                   "api_key": "sb_publishable_test"}
+    at = app.run()
+    at.button[0].click().run()
+    at.switch_page("app_pages/account.py").run()
+    assert not at.exception
+    next(b for b in at.button if b.label == "Create phone link code").click().run()
+    assert not at.exception
+    codes = [c.value for c in at.code]
+    assert "https://example-ref.supabase.co/rest/v1/rpc/submit_activity" in codes
+    assert "sb_publishable_test" in codes and len(codes) == 3       # url, key, private code
+    assert any("iPhone connected since" in s.value for s in at.success)
+    at.run()                                                         # code is shown only once
+    assert len(at.code) == 0
+    next(b for b in at.button if b.label == "Disconnect iPhone").click().run()
+    assert not at.exception
+    assert not any("iPhone connected" in s.value for s in at.success)
