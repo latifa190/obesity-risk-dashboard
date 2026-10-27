@@ -2,7 +2,7 @@
 
 A hosted Streamlit app: users log in with Google, answer the 13 UCI lifestyle questions, optionally upload an Apple Watch export, and get an obesity-risk classification with a SHAP explanation, a what-if simulator, and a saved history they can see from any device.
 
-The **offline half** (`training.py`) is run once by the team and produces `models/model.pkl`. The **online half** (`app.py` + `pages/`) only ever loads that frozen file.
+The **offline half** (`training.py`) is run once by the team and produces `models/model.pkl`. The **online half** (`app.py` + `app_pages/`) only ever loads that frozen file.
 
 ## Repository layout
 
@@ -18,7 +18,7 @@ The **offline half** (`training.py`) is run once by the team and produces `model
 | `assessment.py` | Stages 5–7 and 10 as pure functions (what-if has no access to storage) |
 | `storage.py` | 7 — SQLAlchemy tables + `UserStore` (the one place user isolation is enforced) |
 | `auth.py` | Login (`st.login` + Google), `user_id` from `st.user` only, cached model/engine |
-| `app.py`, `pages/` | 5 — the website |
+| `app.py`, `app_pages/` | 5 — the website (incl. `app_pages/physician.py`) |
 | `uae_context.py`, `data/uae_context.csv` | 8 — static UAE prevalence lookup (**figures still to be filled in**) |
 | `sql/schema.sql` | Reference Postgres DDL (the app also creates the tables itself) |
 | `samples/` | Test watch exports (0, 3, 8, 10-with-unworn, malformed). Re-run `python samples/make_samples.py` if they go stale |
@@ -31,7 +31,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt pytest
 cp .streamlit/secrets.toml.example .streamlit/secrets.toml
 #   edit secrets.toml:  [database] url = "sqlite:///local_dev.db"   and   [app] dev_auth = true
-python -m pytest -q          # 36 tests
+python -m pytest -q          # 46 tests
 streamlit run app.py
 ```
 
@@ -59,7 +59,7 @@ The app stores `google:<sub>` (Google's stable account id) as `user_id` — not 
 ## Set up the database (Supabase)
 
 1. Create a free project. Project settings → Database → copy the **Session pooler** connection URI.
-2. Change `postgresql://` to `postgresql+psycopg2://`, append `?sslmode=require`, put it in `[database] url`.
+2. Change `postgresql://` to `postgresql+psycopg2://` (**required** — SQLAlchemy 2.1 otherwise looks for the uninstalled `psycopg` v3 driver), append `?sslmode=require`, put it in `[database] url`.
 3. Optionally run `sql/schema.sql` in the SQL editor (this also enables row-level security so Supabase's public REST API can't read the tables; the app connects directly and is unaffected).
 
 Neon works the same way with its connection string.
@@ -108,9 +108,12 @@ The direct-POST stretch goal needs a separate small API endpoint, because Stream
 - `assessments` has one extra column, `profile_snapshot`, so the what-if panel and history always use the exact answers that produced a saved result.
 - `parse_export` returns `(days, errors)` rather than just `days`, to support per-row error messages.
 
+## Physician sharing
+
+A patient shares their saved assessments with a physician's email on **Account & sharing** and can revoke it at any time. A physician is a Google account whose verified email is listed in `[app] physician_emails`; they get a **My patients** page showing only patients with an active share, and can mark the latest assessment reviewed with a note (max 500 characters) that the patient sees on **History**. Every physician view is logged in `physician_access_events`. Local demo: `dev_auth = true`, `physician_emails = ["test-physician@example.com"]`, log in as `test-physician`.
+
 ## Still to do by the team
 
-- Fill `data/uae_context.csv` with published figures (with source and year per row). The page says "not added yet" until then.
 - Google OAuth + Supabase credentials, then Phases 4, 11, 12 by hand.
 - Build and test the Shortcut on a real iPhone/Watch.
 - The UAE survey stays completely separate from this repo (spec §10).

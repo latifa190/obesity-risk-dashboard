@@ -8,9 +8,8 @@ storage.UserStore to that id.
 """
 from __future__ import annotations
 
-import hmac
-
 import streamlit as st
+from streamlit.errors import StreamlitAuthError
 
 import inference
 import storage
@@ -25,8 +24,12 @@ def _secret(section: str, key: str, default=None):
 
 def dev_auth_enabled() -> bool:
     """LOCAL DEVELOPMENT ONLY: lets you test without Google configured.
-    Must never be enabled in the deployed app's secrets."""
-    return bool(_secret("app", "dev_auth", False))
+    Refuses to switch on when [auth] redirect_uri points at a deployed URL,
+    so a mistaken dev_auth = true in the cloud secrets can't open test logins."""
+    if not bool(_secret("app", "dev_auth", False)):
+        return False
+    redirect = str(_secret("auth", "redirect_uri", "") or "")
+    return redirect == "" or redirect.startswith(("http://localhost", "http://127.0.0.1"))
 
 
 def is_logged_in() -> bool:
@@ -46,6 +49,20 @@ def current_user_id() -> str | None:
     return f"google:{sub}" if sub else None
 
 
+DEV_USERS = ["test-user-a", "test-user-b", "test-physician"]
+
+
+def current_email() -> str | None:
+    """Verified email of the signed-in user (None if Google hasn't verified it)."""
+    if dev_auth_enabled():
+        u = st.session_state.get("dev_user")
+        return f"{u}@example.com" if u else None
+    if not is_logged_in() or not st.user.get("email_verified", False):
+        return None
+    email = st.user.get("email")
+    return email.strip().lower() if isinstance(email, str) else None
+
+
 def display_name() -> str:
     if dev_auth_enabled():
         return st.session_state.get("dev_user", "")
@@ -58,7 +75,7 @@ def login_screen() -> None:
              "Apple Watch activity, and see your saved risk assessments from any device.")
     if dev_auth_enabled():
         st.warning("Developer login is ON. Turn `dev_auth` off before deploying.")
-        who = st.selectbox("Test account", ["test-user-a", "test-user-b"])
+        who = st.selectbox("Test account", DEV_USERS)
         if st.button("Continue as test user", type="primary"):
             st.session_state["dev_user"] = who
             st.rerun()
@@ -66,13 +83,15 @@ def login_screen() -> None:
     if st.button("Log in with Google", type="primary"):
         try:
             st.login("google")
-        except Exception:
-            st.error("We can't log you in right now. Please try again in a moment.")
+        except StreamlitAuthError as e:
+            # The message names the missing/invalid setting (never its value) and
+            # shows up in the Streamlit Cloud logs.
+            print(f"[auth] login misconfigured: {e}", flush=True)
+            st.error("Sign-in isn't configured correctly. Please contact the team.")
     st.caption("No password is stored by this site — sign-in is handled by Google.")
 
 
 def logout() -> None:
-    lock_reviewer()
     if dev_auth_enabled():
         st.session_state.clear()
         st.rerun()
@@ -104,54 +123,24 @@ def get_store() -> storage.UserStore:
     return store
 
 
-# -- Reviewer access (shared-password prototype only) ----------------------
-# The password stays in Streamlit secrets and is never stored in the database.
-# ReviewerStore is separate from UserStore so ordinary pages stay user-scoped.
-_REVIEWER_SESSION_KEY = "_member2_reviewer_user"
+# -- Physician access -------------------------------------------------------
+# A physician is a signed-in user whose VERIFIED email is on the allowlist in
+# secrets ([app] physician_emails = ["dr@example.com"]). Being a physician
+# shows no patient data by itself: PhysicianStore only returns patients who
+# have an active share for that email.
+def _physician_allowlist() -> set[str]:
+    emails = _secret("app", "physician_emails", []) or []
+    if isinstance(emails, str):
+        emails = [emails]
+    return {e.strip().lower() for e in emails if isinstance(e, str) and e.strip()}
 
 
-def _reviewer_password() -> str | None:
-    password = _secret("app", "reviewer_password")
-    return password if isinstance(password, str) and password.strip() else None
+def is_physician() -> bool:
+    email = current_email()
+    return bool(email and email in _physician_allowlist())
 
 
-def is_reviewer_unlocked() -> bool:
-    """Access is session-scoped and tied to the currently signed-in user."""
-    uid = current_user_id()
-    return bool(uid and st.session_state.get(_REVIEWER_SESSION_KEY) == uid)
-
-
-def lock_reviewer() -> None:
-    """Remove reviewer authorization from this Streamlit session."""
-    st.session_state.pop(_REVIEWER_SESSION_KEY, None)
-    # Drop compatibility with any older page that used this unbound flag.
-    st.session_state.pop("reviewer_unlocked", None)
-
-
-def unlock_reviewer(entered_password: str) -> bool:
-    """Check configured password; log a successful unlock once per session.
-
-    Returns False for missing/incorrect passwords. Raises StorageError if
-    access cannot be logged, so a reviewer is never unlocked without a log.
-    """
-    if not is_logged_in():
-        lock_reviewer()
-        return False
-    password = _reviewer_password()
-    if not password or not isinstance(entered_password, str):
-        return False
-    if not hmac.compare_digest(entered_password, password):
-        return False
-    if is_reviewer_unlocked():
-        return True
-    # No session authorization until durable logging succeeds.
-    storage.ReviewerStore(get_engine()).log_successful_access()
-    st.session_state[_REVIEWER_SESSION_KEY] = current_user_id()
-    return True
-
-
-def get_reviewer_store() -> storage.ReviewerStore:
-    """Get aggregate-only queries after an authenticated reviewer unlock."""
-    if not is_reviewer_unlocked():
-        raise PermissionError("Reviewer access has not been authorized")
-    return storage.ReviewerStore(get_engine())
+def get_physician_store() -> storage.PhysicianStore:
+    if not is_physician():
+        raise PermissionError("Physician access has not been authorized")
+    return storage.PhysicianStore(get_engine(), current_user_id(), current_email())

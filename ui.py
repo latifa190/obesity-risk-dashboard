@@ -86,7 +86,7 @@ def risk_gauge(predicted_class: str, height: int = 200):
         paper_bgcolor="rgba(0,0,0,0)",
         font={"color": "#1F2A2E"},
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
     st.markdown(
         f"<p style='text-align:center; color:{color}; font-weight:600; margin-top:-20px;'>"
         f"{schema.CLASS_DISPLAY[predicted_class]}</p>",
@@ -111,7 +111,7 @@ def prob_chart(series: dict[str, dict[str, float]], height: int = 280):
         enc["color"] = alt.Color("Result:N", legend=alt.Legend(orient="bottom", title=None))
         enc["yOffset"] = "Result:N"
     st.altair_chart(alt.Chart(df).mark_bar().encode(**enc).properties(height=height),
-                    use_container_width=True)
+                    width="stretch")
 
 
 def render_result(result: dict, heading: str = "Your latest assessment",
@@ -175,7 +175,7 @@ def render_factors(factors: list[dict], predicted_class: str) -> None:
         ),
         tooltip=["Feature", alt.Tooltip("Impact:Q", format="+.1%"), "Direction"],
     ).properties(height=220)
-    st.altair_chart(chart, use_container_width=True)
+    st.altair_chart(chart, width="stretch")
 
     with st.expander("See exact percentage-point values"):
         for f in factors:

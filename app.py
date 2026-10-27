@@ -25,7 +25,7 @@ if not auth.is_logged_in():
 
 # Make sure this user has a row in `users` (created on first login).
 from ui import db_call  # noqa: E402
-store = auth.get_store()
+store = db_call(auth.get_store)
 db_call(store.ensure_user)
 
 with st.sidebar:
@@ -35,14 +35,21 @@ with st.sidebar:
     if st.button("Log out"):
         auth.logout()
 
-nav = st.navigation({
+pages = {
     "": [st.Page("app_pages/home.py", title="Home", icon="🏠", default=True)],
     "Your answers": [st.Page("app_pages/profile.py", title="Profile", icon="📝"),
                      st.Page("app_pages/activity.py", title="Apple Watch activity", icon="⌚")],
     "Results": [st.Page("app_pages/assessment.py", title="Assessment & what-if", icon="📊"),
                 st.Page("app_pages/history.py", title="History", icon="🗂️"),
                 st.Page("app_pages/uae_context.py", title="UAE context", icon="🇦🇪")],
-    "Account": [st.Page("app_pages/account.py", title="Account & data", icon="⚙️")],
-    "Reviewer": [st.Page("app_pages/physician_view.py", title="Reviewer summary", icon="👩‍⚕️")],
-})
+    "Account": [st.Page("app_pages/account.py", title="Account & sharing", icon="⚙️")],
+}
+# Allowlisted physicians get a focused view: their patients + account only.
+# (My patients still shows only patients who shared with this physician.)
+if auth.is_physician():
+    pages = {
+        "Physician": [st.Page("app_pages/physician.py", title="My patients", icon="🩺", default=True)],
+        "Account": [st.Page("app_pages/account.py", title="Account & sharing", icon="⚙️")],
+    }
+nav = st.navigation(pages)
 nav.run()

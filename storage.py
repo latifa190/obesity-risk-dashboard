@@ -15,11 +15,11 @@ import datetime as dt
 import math
 
 from sqlalchemy import (JSON, Boolean, Column, Date, DateTime, Float, ForeignKey,
-                        Integer, MetaData, String, Table, create_engine, delete, event, func,
+                        Integer, MetaData, String, Table, create_engine, delete, event,
                         insert, select, update)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 
 import schema
 
@@ -64,12 +64,49 @@ assessments = Table(
     Column("model_version", String(32)),
 )
 
-# A reviewer access event stores no account ID, password, or IP address.
-reviewer_access_events = Table(
-    "reviewer_access_events", metadata,
+# -- Physician sharing (patient-controlled) ---------------------------------
+# A patient grants one physician email access; revoking sets revoked_at.
+physician_shares = Table(
+    "physician_shares", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("patient_user_id", String(255), ForeignKey("users.user_id"), nullable=False, index=True),
+    Column("patient_label", String(120), nullable=False),
+    Column("physician_email", String(320), nullable=False, index=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("revoked_at", DateTime(timezone=True)),
+)
+
+# Immutable review notes attached to one saved assessment.
+physician_reviews = Table(
+    "physician_reviews", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("assessment_id", Integer, ForeignKey("assessments.id"), nullable=False, index=True),
+    Column("patient_user_id", String(255), ForeignKey("users.user_id"), nullable=False, index=True),
+    Column("physician_user_id", String(255), nullable=False),
+    Column("physician_email", String(320), nullable=False),
+    Column("note", String(500), nullable=False),
+    Column("reviewed_at", DateTime(timezone=True), nullable=False),
+)
+
+# Who viewed whose results, and when (accountability log).
+physician_access_events = Table(
+    "physician_access_events", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("physician_user_id", String(255), nullable=False),
+    Column("patient_user_id", String(255), nullable=False),
     Column("timestamp", DateTime(timezone=True), nullable=False),
 )
+
+MAX_NOTE_LENGTH = 500
+
+
+def normalize_email(email) -> str:
+    if not isinstance(email, str):
+        raise ValueError("Email is required")
+    e = email.strip().lower()
+    if "@" not in e or " " in e or len(e) > 320 or e.startswith("@") or e.endswith("@"):
+        raise ValueError("Please enter a valid email address")
+    return e
 
 
 PROFILE_COLUMNS = schema.PROFILE_FEATURES + ["usual_activity_level"]
@@ -83,7 +120,11 @@ def make_engine(url: str) -> Engine:
     kwargs = {"pool_pre_ping": True}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
-    engine = create_engine(url, **kwargs)
+    try:
+        engine = create_engine(url, **kwargs)
+    except (ImportError, ArgumentError) as e:
+        # e.g. "postgresql://" needs psycopg v3 under SQLAlchemy 2.1; use "postgresql+psycopg2://"
+        raise StorageError(f"Database URL/driver problem: {type(e).__name__}: {e}") from e
     if engine.dialect.name == "sqlite":
         @event.listens_for(engine, "connect")
         def _enable_foreign_keys(dbapi_connection, connection_record):
@@ -265,67 +306,150 @@ class UserStore:
             return [dict(r._mapping) for r in rows]
         return self._run(fn)
 
+    # -- physician sharing (patient side) -----------------------------------
+    def share_with_physician(self, physician_email: str, patient_label: str) -> None:
+        email = normalize_email(physician_email)
+        label = (patient_label or "Patient").strip()[:120] or "Patient"
+
+        def fn(conn):
+            active = conn.execute(select(physician_shares.c.id).where(
+                (physician_shares.c.patient_user_id == self.user_id)
+                & (physician_shares.c.physician_email == email)
+                & physician_shares.c.revoked_at.is_(None))).first()
+            if not active:
+                conn.execute(insert(physician_shares).values(
+                    patient_user_id=self.user_id, patient_label=label,
+                    physician_email=email, created_at=_now()))
+        self._run(fn)
+
+    def get_shares(self) -> list[dict]:
+        def fn(conn):
+            rows = conn.execute(select(physician_shares)
+                                .where((physician_shares.c.patient_user_id == self.user_id)
+                                       & physician_shares.c.revoked_at.is_(None))
+                                .order_by(physician_shares.c.created_at)).all()
+            return [dict(r._mapping) for r in rows]
+        return self._run(fn)
+
+    def revoke_share(self, share_id: int) -> None:
+        def fn(conn):
+            conn.execute(update(physician_shares)
+                         .where((physician_shares.c.id == share_id)
+                                & (physician_shares.c.patient_user_id == self.user_id)
+                                & physician_shares.c.revoked_at.is_(None))
+                         .values(revoked_at=_now()))
+        self._run(fn)
+
+    def get_reviews(self) -> dict[int, list[dict]]:
+        """Physician notes on this user's assessments, keyed by assessment id."""
+        def fn(conn):
+            rows = conn.execute(select(physician_reviews)
+                                .where(physician_reviews.c.patient_user_id == self.user_id)
+                                .order_by(physician_reviews.c.reviewed_at)).all()
+            out: dict[int, list[dict]] = {}
+            for r in rows:
+                out.setdefault(r.assessment_id, []).append(dict(r._mapping))
+            return out
+        return self._run(fn)
+
     # -- deletion -------------------------------------------------------------
     def delete_account(self) -> None:
-        """Deletes this user's rows from all four tables in one transaction."""
+        """Deletes this user's rows (incl. physician shares and notes) in one transaction."""
         def fn(conn):
+            conn.execute(delete(physician_reviews)
+                         .where(physician_reviews.c.patient_user_id == self.user_id))
+            conn.execute(delete(physician_shares)
+                         .where(physician_shares.c.patient_user_id == self.user_id))
             for t in (assessments, activity_days, profiles):
                 conn.execute(delete(t).where(t.c.user_id == self.user_id))
             conn.execute(delete(users).where(users.c.user_id == self.user_id))
         self._run(fn)
 
 
-class ReviewerStore:
-    """Aggregate-only reporting service.
+class PhysicianStore:
+    """Reads for one verified physician. Every query is restricted to patients
+    who have an ACTIVE share for this physician's email; a patient id passed in
+    without such a share raises PermissionError."""
 
-    IMPORTANT: only create/use this service after the Streamlit reviewer page
-    has verified its reviewer password. Do not expose this service to ordinary
-    user pages or place it on UserStore, which is user-scoped.
-    """
-
-    def __init__(self, engine: Engine):
+    def __init__(self, engine: Engine, physician_user_id: str, physician_email: str):
+        if not physician_user_id or not physician_email:
+            raise ValueError("PhysicianStore requires an authenticated physician")
         self._engine = engine
+        self.physician_user_id = physician_user_id
+        self.email = normalize_email(physician_email)
 
-    def get_all_assessments_summary(self) -> dict:
-        """Return only totals, seven category counts, and high-confidence fraction.
-
-        total_users counts distinct users WITH saved assessments, not every
-        registered user. High-confidence fraction uses the stored 'High' label.
-        """
-        try:
-            with self._engine.connect() as conn:
-                total_assessments = conn.execute(
-                    select(func.count()).select_from(assessments)
-                ).scalar_one()
-                total_users = conn.execute(
-                    select(func.count(func.distinct(assessments.c.user_id)))
-                ).scalar_one()
-                counts = {category: 0 for category in schema.CATEGORY_LABELS}
-                category_rows = conn.execute(
-                    select(assessments.c.predicted_class, func.count())
-                    .group_by(assessments.c.predicted_class)
-                ).all()
-                for category, n in category_rows:
-                    if category in counts:
-                        counts[category] = n
-                high_count = conn.execute(
-                    select(func.count()).select_from(assessments)
-                    .where(assessments.c.confidence_label == "High")
-                ).scalar_one()
-            return {
-                "total_users": total_users,
-                "total_assessments": total_assessments,
-                "category_counts": counts,
-                "avg_confidence_high_pct": (high_count / total_assessments
-                                            if total_assessments else 0.0),
-            }
-        except SQLAlchemyError as e:
-            raise StorageError("Could not read reviewer summary") from e
-
-    def log_successful_access(self) -> None:
-        """Call only after successful password verification (never log secrets)."""
+    def _run(self, fn):
         try:
             with self._engine.begin() as conn:
-                conn.execute(insert(reviewer_access_events).values(timestamp=_now()))
+                return fn(conn)
         except SQLAlchemyError as e:
-            raise StorageError("Could not record reviewer access") from e
+            raise StorageError(str(e)) from e
+
+    def _active(self):
+        return ((physician_shares.c.physician_email == self.email)
+                & physician_shares.c.revoked_at.is_(None))
+
+    def _require_share(self, conn, patient_user_id: str) -> None:
+        ok = conn.execute(select(physician_shares.c.id).where(
+            self._active() & (physician_shares.c.patient_user_id == patient_user_id))).first()
+        if not ok:
+            raise PermissionError("This patient has not shared their results with you")
+
+    def list_patients(self) -> list[dict]:
+        def fn(conn):
+            rows = conn.execute(select(physician_shares.c.patient_user_id,
+                                       physician_shares.c.patient_label,
+                                       physician_shares.c.created_at)
+                                .where(self._active())
+                                .order_by(physician_shares.c.created_at)).all()
+            return [dict(r._mapping) for r in rows]
+        return self._run(fn)
+
+    def get_patient_history(self, patient_user_id: str) -> list[dict]:
+        def fn(conn):
+            self._require_share(conn, patient_user_id)
+            conn.execute(insert(physician_access_events).values(
+                physician_user_id=self.physician_user_id,
+                patient_user_id=patient_user_id, timestamp=_now()))
+            rows = conn.execute(select(assessments.c.id, assessments.c.timestamp,
+                                       assessments.c.predicted_class, assessments.c.probabilities,
+                                       assessments.c.confidence_label, assessments.c.top_factors,
+                                       assessments.c.activity_source,
+                                       assessments.c.activity_days_used,
+                                       assessments.c.model_version)
+                                .where(assessments.c.user_id == patient_user_id)
+                                .order_by(assessments.c.timestamp, assessments.c.id)).all()
+            return [dict(r._mapping) for r in rows]
+        return self._run(fn)
+
+    def get_patient_reviews(self, patient_user_id: str) -> dict[int, list[dict]]:
+        def fn(conn):
+            self._require_share(conn, patient_user_id)
+            rows = conn.execute(select(physician_reviews)
+                                .where(physician_reviews.c.patient_user_id == patient_user_id)
+                                .order_by(physician_reviews.c.reviewed_at)).all()
+            out: dict[int, list[dict]] = {}
+            for r in rows:
+                out.setdefault(r.assessment_id, []).append(dict(r._mapping))
+            return out
+        return self._run(fn)
+
+    def add_review(self, patient_user_id: str, assessment_id: int, note: str) -> None:
+        note = (note or "").strip()
+        if len(note) > MAX_NOTE_LENGTH:
+            raise ValueError(f"Note must be at most {MAX_NOTE_LENGTH} characters")
+        if not note:
+            note = "Reviewed."
+
+        def fn(conn):
+            self._require_share(conn, patient_user_id)
+            owns = conn.execute(select(assessments.c.id).where(
+                (assessments.c.id == assessment_id)
+                & (assessments.c.user_id == patient_user_id))).first()
+            if not owns:
+                raise PermissionError("That assessment does not belong to this patient")
+            conn.execute(insert(physician_reviews).values(
+                assessment_id=assessment_id, patient_user_id=patient_user_id,
+                physician_user_id=self.physician_user_id, physician_email=self.email,
+                note=note, reviewed_at=_now()))
+        self._run(fn)

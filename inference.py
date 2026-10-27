@@ -37,6 +37,14 @@ def load_model(path: str | Path = DEFAULT_MODEL_PATH) -> dict:
         raise ModelLoadError("Model file has an unexpected format")
     if bundle.get("feature_order") != schema.FEATURE_ORDER:
         raise ModelLoadError("Model was trained with a different feature schema")
+    # The forest was trained with n_jobs=-1. Multi-threaded prediction sums the
+    # trees in a varying order, so probabilities can differ in the last decimal
+    # between calls. One thread makes predictions bit-for-bit repeatable (and a
+    # single-row prediction gains nothing from threads on Streamlit Cloud).
+    for cc in getattr(bundle["model"], "calibrated_classifiers_", []):
+        est = getattr(cc, "estimator", None)
+        if hasattr(est, "named_steps") and "rf" in est.named_steps:
+            est.named_steps["rf"].n_jobs = 1
     return bundle
 
 
