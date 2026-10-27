@@ -29,6 +29,10 @@ declare
   v_user    text;
   v_line    text;
   v_cols    text[];
+  v_n       integer;
+  v_date_txt  text;
+  v_steps_txt text;
+  v_min_txt   text;
   v_date    date;
   v_steps   integer;
   v_minutes double precision;
@@ -56,15 +60,24 @@ begin
     v_rows := v_rows + 1;
     exit when v_rows > 60;                       -- a 14/28-day export is far below this
     begin
+      -- Tolerant of what iPhone Shortcuts produces: thousands separators in
+      -- the step count ("8,432" -> extra column), decimals ("35.0"), spaces,
+      -- and an empty exercise value on days without exercise data (-> 0).
       v_cols := string_to_array(v_line, ',');
-      if array_length(v_cols, 1) <> 3 then
-        raise exception 'expected 3 columns';
+      v_n := array_length(v_cols, 1);
+      if v_n < 3 or v_n > 5 then
+        raise exception 'unexpected number of columns';
       end if;
-      v_date    := to_date(btrim(v_cols[1]), 'YYYY-MM-DD');
-      v_steps   := round(btrim(v_cols[2])::numeric)::integer;
-      v_minutes := btrim(v_cols[3])::double precision;
-      if btrim(v_cols[1]) !~ '^\d{4}-\d{2}-\d{2}$'
-         or v_steps < 0 or v_steps > 200000
+      v_date_txt := btrim(v_cols[1]);
+      v_steps_txt := regexp_replace(array_to_string(v_cols[2:v_n - 1], ''), '[^0-9.\-]', '', 'g');
+      v_min_txt := regexp_replace(v_cols[v_n], '[^0-9.\-]', '', 'g');
+      if v_date_txt !~ '^\d{4}-\d{2}-\d{2}$' or v_steps_txt = '' then
+        raise exception 'bad date or steps';
+      end if;
+      v_date    := to_date(v_date_txt, 'YYYY-MM-DD');
+      v_steps   := round(v_steps_txt::numeric)::integer;
+      v_minutes := coalesce(nullif(v_min_txt, ''), '0')::double precision;
+      if v_steps < 0 or v_steps > 200000
          or v_minutes < 0 or v_minutes > 1440
          or v_date > current_date + 1 or v_date < current_date - 60 then
         raise exception 'value out of range';
