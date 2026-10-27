@@ -89,7 +89,7 @@ def test_non_physician_cannot_open_physician_page(app):
 
 
 def test_phone_link_on_account_page(app):
-    app.secrets["phone_upload"] = {"supabase_url": "https://example-ref.supabase.co",
+    app.secrets["phone_upload"] = {"supabase_url": "https://example-ref.supabase.co/rest/v1/",
                                    "api_key": "sb_publishable_test"}
     at = app.run()
     at.button[0].click().run()
