@@ -101,14 +101,21 @@ def test_bad_rows_skipped_and_good_rows_kept(pg_engine):
     code = a.create_phone_token()
     t = dt.date.today()
     csv = ("date,steps,exercise_minutes\n"
-           f"{t},8432.0,35.5\n"          # decimals from Shortcuts: fine
-           f"{t - dt.timedelta(days=1)},8,432,10\n"   # thousands comma -> 4 columns
-           "27 Oct 2026,5000,10\n"         # wrong date format
-           f"{t - dt.timedelta(days=2)},-5,10\n"      # negative
-           f"{t + dt.timedelta(days=5)},5000,10\n"    # future
+           f"{t},8432.0,35.5\n"                        # decimals from Shortcuts: fine
+           f"{t - dt.timedelta(days=1)},8,432,10\n"     # thousands comma: read as 8432
+           f"{t - dt.timedelta(days=2)}, 12,345 ,\n"    # spaces + empty exercise -> 0 min
+           "27 Oct 2026,5000,10\n"                       # wrong date format
+           f"{t - dt.timedelta(days=3)},-5,10\n"        # negative
+           f"{t + dt.timedelta(days=5)},5000,10\n"      # future
+           f"{t - dt.timedelta(days=4)},abc,10\n"       # not a number
            "\n")
-    assert call_as_anon(pg_engine, code, csv) == {"saved": 1, "skipped": 4}
-    d = a.get_activity_days()[0]
+    assert call_as_anon(pg_engine, code, csv) == {"saved": 3, "skipped": 4}
+    days = {d["date"]: d for d in a.get_activity_days()}
+    assert days[t - dt.timedelta(days=1)]["steps"] == 8432
+    assert days[t - dt.timedelta(days=2)]["steps"] == 12345
+    assert days[t - dt.timedelta(days=2)]["exercise_minutes"] == 0
+    days = sorted(a.get_activity_days(), key=lambda d: d["date"], reverse=True)
+    d = days[0]
     assert d["steps"] == 8432 and d["exercise_minutes"] == 35.5
 
 
