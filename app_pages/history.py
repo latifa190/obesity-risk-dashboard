@@ -30,7 +30,20 @@ if len(df) > 1:
             y=alt.Y("P(any obesity category):Q", axis=alt.Axis(format="%"),
                     scale=alt.Scale(domain=[0, 1])),
             tooltip=["When:T", "Most likely category", "Confidence"]),
-        use_container_width=True)
+        width="stretch")
 st.dataframe(df.sort_values("When", ascending=False).style.format(
     {"P(any obesity category)": "{:.0%}", "When": lambda t: t.strftime("%d %b %Y %H:%M")}),
-    hide_index=True, use_container_width=True)
+    hide_index=True, width="stretch")
+
+# ---- Physician notes -----------------------------------------------------------
+reviews = db_call(store.get_reviews)
+if reviews:
+    st.subheader("Physician notes")
+    st.caption("Feedback from physicians you shared your results with. "
+               "The risk estimate itself is from the model, not a diagnosis.")
+    for h in sorted(hist, key=lambda h: h["timestamp"], reverse=True):
+        for r in reviews.get(h["id"], []):
+            st.markdown(f"**{r['physician_email']}** reviewed your "
+                        f"{pd.Timestamp(h['timestamp']):%d %b %Y} assessment on "
+                        f"{pd.Timestamp(r['reviewed_at']):%d %b %Y}:")
+            st.info(r["note"])

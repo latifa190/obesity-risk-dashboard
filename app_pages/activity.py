@@ -30,7 +30,7 @@ if up is not None:
             d["valid_day"] = activity.validate_day(d)
         df = pd.DataFrame(days)
         st.dataframe(df.rename(columns={"valid_day": "counts as worn"}),
-                     hide_index=True, use_container_width=True)
+                     hide_index=True, width="stretch")
         st.caption(f"{df['valid_day'].sum()} of {len(df)} days are valid.")
         if st.button("Save these days", type="primary"):
             db_call(store.save_activity_days, days)

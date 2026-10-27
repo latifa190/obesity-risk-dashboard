@@ -39,7 +39,7 @@ if not missing:
 if missing:
     st.warning("Complete your profile to run an assessment. Missing: " +
                ", ".join(m.replace(" is missing", "") for m in missing))
-    st.page_link("pages/profile.py", label="Go to profile →")
+    st.page_link("app_pages/profile.py", label="Go to profile →")
 
 if st.button("Update assessment", type="primary", disabled=bool(missing)):
     result = run_assessment(bundle, build_answers(profile, activity_level), source, days_used)
