@@ -38,6 +38,15 @@ if up is not None:
     elif not errors:
         st.warning("No days found in that file.")
 
+if auth.phone_upload_config() is not None:
+    link = db_call(store.get_phone_link)
+    if link and link["last_used_at"]:
+        st.caption(f"Last automatic upload from your iPhone: "
+                   f"{link['last_used_at']:%d %b %Y, %H:%M} UTC.")
+    elif not link:
+        st.caption("Tip: connect your iPhone on the Account & sharing page to upload "
+                   "automatically every day.")
+
 st.divider()
 st.subheader("What the watch says right now")
 stored = db_call(store.get_activity_days)

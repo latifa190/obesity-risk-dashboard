@@ -37,11 +37,51 @@ for sh in shares:
         db_call(store.revoke_share, sh["id"])
         st.rerun()
 
+# ---- Phone link (automatic Apple Watch upload) ---------------------------------
+st.divider()
+st.subheader("Connect your iPhone (automatic Watch upload)")
+cfg = auth.phone_upload_config()
+if cfg is None:
+    st.caption("Automatic upload isn't set up on this server yet. You can still upload "
+               "your file on the Apple Watch activity page.")
+else:
+    st.write("Your iPhone Shortcut can send your steps and exercise minutes here every day, "
+             "so you don't have to upload a file. The code below links the Shortcut to **your** "
+             "account only. Anyone with the code can add activity to your account, so keep it "
+             "private, and click **Disconnect** if your phone is lost.")
+    link = db_call(store.get_phone_link)
+    if link:
+        last = (f"{link['last_used_at']:%d %b %Y, %H:%M} UTC" if link["last_used_at"]
+                else "not yet")
+        st.success(f"iPhone connected since {link['created_at']:%d %b %Y}. "
+                   f"Last automatic upload: {last}.")
+    new_code = st.session_state.pop("_new_phone_code", None)
+    if new_code:
+        st.warning("Copy these into your Shortcut now. The code is shown only once; "
+                   "if you lose it, create a new one.")
+        st.caption("1. URL (Get Contents of URL)")
+        st.code(cfg["endpoint"], language=None)
+        st.caption("2. Header **apikey** (public project key)")
+        st.code(cfg["api_key"], language=None)
+        if cfg["legacy_jwt_key"]:
+            st.caption("Also add header **Authorization** with this value:")
+            st.code(f"Bearer {cfg['api_key']}", language=None)
+        st.caption("3. JSON field **p_token** (your private phone link code)")
+        st.code(new_code, language=None)
+    c1, c2 = st.columns(2)
+    label = "Create a new code" if link else "Create phone link code"
+    if c1.button(label, help="Creating a new code stops any old code from working."):
+        st.session_state["_new_phone_code"] = db_call(store.create_phone_token)
+        st.rerun()
+    if link and c2.button("Disconnect iPhone"):
+        db_call(store.revoke_phone_token)
+        st.rerun()
+
 # ---- Delete account -----------------------------------------------------------
 st.divider()
 st.subheader("Delete my account and data")
 st.write("This permanently removes your profile, activity days, every saved assessment, "
-         "your physician shares and any physician notes.")
+         "your physician shares, any physician notes and your iPhone link.")
 sure = st.checkbox("I understand this can't be undone")
 typed = st.text_input("Type DELETE to confirm")
 if st.button("Delete my account and data", type="primary", disabled=not (sure and typed == "DELETE")):
