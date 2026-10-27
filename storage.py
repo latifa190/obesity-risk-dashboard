@@ -12,7 +12,9 @@ Works with Postgres (Supabase/Neon) in production and SQLite for local tests.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import math
+import secrets
 
 from sqlalchemy import (JSON, Boolean, Column, Date, DateTime, Float, ForeignKey,
                         Integer, MetaData, String, Table, create_engine, delete, event,
@@ -97,7 +99,22 @@ physician_access_events = Table(
     Column("timestamp", DateTime(timezone=True), nullable=False),
 )
 
+# Phone link: one per user. Only a SHA-256 hash of the code is stored; the
+# Supabase function submit_activity (sql/phone_upload.sql) looks users up by it.
+phone_upload_tokens = Table(
+    "phone_upload_tokens", metadata,
+    Column("user_id", String(255), ForeignKey("users.user_id"), primary_key=True),
+    Column("token_hash", String(64), nullable=False, unique=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("last_used_at", DateTime(timezone=True)),
+)
+
 MAX_NOTE_LENGTH = 500
+
+
+def hash_token(token: str) -> str:
+    """Must match encode(sha256(convert_to(token, 'UTF8')), 'hex') in SQL."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def normalize_email(email) -> str:
@@ -352,10 +369,40 @@ class UserStore:
             return out
         return self._run(fn)
 
+    # -- phone link (automatic Watch upload) --------------------------------
+    def create_phone_token(self) -> str:
+        """Create (or replace) this user's phone link code and return it.
+        The plain code is shown once; only its hash is stored."""
+        token = secrets.token_urlsafe(24)
+
+        def fn(conn):
+            conn.execute(delete(phone_upload_tokens)
+                         .where(phone_upload_tokens.c.user_id == self.user_id))
+            conn.execute(insert(phone_upload_tokens).values(
+                user_id=self.user_id, token_hash=hash_token(token), created_at=_now()))
+        self._run(fn)
+        return token
+
+    def get_phone_link(self) -> dict | None:
+        def fn(conn):
+            row = conn.execute(select(phone_upload_tokens.c.created_at,
+                                      phone_upload_tokens.c.last_used_at)
+                               .where(phone_upload_tokens.c.user_id == self.user_id)).first()
+            return dict(row._mapping) if row else None
+        return self._run(fn)
+
+    def revoke_phone_token(self) -> None:
+        def fn(conn):
+            conn.execute(delete(phone_upload_tokens)
+                         .where(phone_upload_tokens.c.user_id == self.user_id))
+        self._run(fn)
+
     # -- deletion -------------------------------------------------------------
     def delete_account(self) -> None:
-        """Deletes this user's rows (incl. physician shares and notes) in one transaction."""
+        """Deletes this user's rows (incl. physician shares/notes and phone link) in one transaction."""
         def fn(conn):
+            conn.execute(delete(phone_upload_tokens)
+                         .where(phone_upload_tokens.c.user_id == self.user_id))
             conn.execute(delete(physician_reviews)
                          .where(physician_reviews.c.patient_user_id == self.user_id))
             conn.execute(delete(physician_shares)

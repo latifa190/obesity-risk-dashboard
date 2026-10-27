@@ -144,3 +144,15 @@ def get_physician_store() -> storage.PhysicianStore:
     if not is_physician():
         raise PermissionError("Physician access has not been authorized")
     return storage.PhysicianStore(get_engine(), current_user_id(), current_email())
+
+
+# -- Phone link (automatic Apple Watch upload) --------------------------------
+def phone_upload_config() -> dict | None:
+    """Endpoint + public API key the iPhone Shortcut posts to, from secrets
+    [phone_upload]. Returns None when the feature isn't configured."""
+    url = str(_secret("phone_upload", "supabase_url", "") or "").rstrip("/")
+    key = str(_secret("phone_upload", "api_key", "") or "")
+    if not url.startswith("https://") or not key:
+        return None
+    return {"endpoint": f"{url}/rest/v1/rpc/submit_activity", "api_key": key,
+            "legacy_jwt_key": key.startswith("eyJ")}

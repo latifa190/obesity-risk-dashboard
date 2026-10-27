@@ -31,7 +31,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt pytest
 cp .streamlit/secrets.toml.example .streamlit/secrets.toml
 #   edit secrets.toml:  [database] url = "sqlite:///local_dev.db"   and   [app] dev_auth = true
-python -m pytest -q          # 46 tests
+python -m pytest -q          # 49 tests (+4 Postgres tests with TEST_POSTGRES_URL)
 streamlit run app.py
 ```
 
@@ -111,6 +111,17 @@ The direct-POST stretch goal needs a separate small API endpoint, because Stream
 ## Physician sharing
 
 A patient shares their saved assessments with a physician's email on **Account & sharing** and can revoke it at any time. A physician is a Google account whose verified email is listed in `[app] physician_emails`; they get a **My patients** page showing only patients with an active share, and can mark the latest assessment reviewed with a note (max 500 characters) that the patient sees on **History**. Every physician view is logged in `physician_access_events`. Local demo: `dev_auth = true`, `physician_emails = ["test-physician@example.com"]`, log in as `test-physician`.
+
+## Automatic Apple Watch upload (optional)
+
+The iPhone Shortcut can send the same CSV straight to the database instead of saving a file:
+
+1. Supabase → SQL Editor → run `sql/phone_upload.sql` (creates `phone_upload_tokens` and the `submit_activity` function; only that function is callable with the public key).
+2. Supabase → enable the Data API, then copy the project URL and the **publishable** key into secrets `[phone_upload]`.
+3. In the app: **Account & sharing → Connect your iPhone → Create phone link code**. Put the URL, key and code into the Shortcut's **Get Contents of URL** action (POST, JSON body `p_token`, `p_csv`).
+4. An iPhone automation runs the Shortcut daily. Each run sends the last 14 days, so a missed day is filled in by the next run.
+
+Only a hash of the code is stored; a new code or **Disconnect iPhone** stops the old one. File upload keeps working as a fallback.
 
 ## Still to do by the team
 
