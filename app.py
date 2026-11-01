@@ -37,11 +37,11 @@ with st.sidebar:
 
 pages = {
     "": [st.Page("app_pages/home.py", title="Home", icon="🏠", default=True)],
-    "Your answers": [st.Page("app_pages/profile.py", title="Profile", icon="📝"),
+    "Your answers": [st.Page("app_pages/profile.py", title="Questionnaire", icon="📝"),
                      st.Page("app_pages/activity.py", title="Apple Watch activity", icon="⌚")],
-    "Results": [st.Page("app_pages/assessment.py", title="Assessment & what-if", icon="📊"),
+    "Results": [st.Page("app_pages/assessment.py", title="My assessment", icon="📊"),
                 st.Page("app_pages/history.py", title="History", icon="🗂️"),
-                st.Page("app_pages/uae_context.py", title="UAE context", icon="🇦🇪")],
+                st.Page("app_pages/uae_context.py", title="Obesity in the UAE", icon="🇦🇪")],
     "Account": [st.Page("app_pages/account.py", title="Account & sharing", icon="⚙️")],
 }
 # Allowlisted physicians get a focused view: their patients + account only.

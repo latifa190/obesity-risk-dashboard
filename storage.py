@@ -462,6 +462,7 @@ class PhysicianStore:
                                        assessments.c.predicted_class, assessments.c.probabilities,
                                        assessments.c.confidence_label, assessments.c.top_factors,
                                        assessments.c.activity_source,
+                                       assessments.c.activity_level_used,
                                        assessments.c.activity_days_used,
                                        assessments.c.model_version)
                                 .where(assessments.c.user_id == patient_user_id)
