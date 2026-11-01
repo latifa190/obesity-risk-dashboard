@@ -1,7 +1,7 @@
 import streamlit as st
 
 import auth
-from ui import db_call
+from ui import db_call, local_time
 
 store = auth.get_store()
 st.title("Account & sharing")
@@ -51,7 +51,7 @@ else:
              "private, and click **Disconnect** if your phone is lost.")
     link = db_call(store.get_phone_link)
     if link:
-        last = (f"{link['last_used_at']:%d %b %Y, %H:%M} UTC" if link["last_used_at"]
+        last = (local_time(link["last_used_at"]) if link["last_used_at"]
                 else "not yet")
         st.success(f"iPhone connected since {link['created_at']:%d %b %Y}. "
                    f"Last automatic upload: {last}.")

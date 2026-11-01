@@ -4,13 +4,12 @@ Access = allowlisted, Google-verified physician email AND an active share from
 the patient. Patient ids come only from PhysicianStore.list_patients(), never
 from the URL.
 """
-import altair as alt
 import pandas as pd
 import streamlit as st
 
 import auth
-import schema
-from ui import db_call, prob_chart, render_factors
+from ui import (chance_of_obesity, db_call, group_name, groups_explainer, local_time, prob_chart,
+                render_factors, result_card, summary_points, trend_chart)
 
 if not auth.is_physician():
     st.error("This page is only for registered physicians.")
@@ -18,8 +17,9 @@ if not auth.is_physician():
 
 pstore = auth.get_physician_store()
 st.title("🩺 My patients")
-st.caption("Model estimates from a screening tool trained on survey data (macro-F1 about 0.45 on "
-           "real-world rows). Not a diagnosis; use alongside clinical judgement.")
+st.caption("Estimates from a screening model trained on survey data (macro-F1 0.80 on the "
+           "held-out test set, 0.45 on real, non-synthetic participants). Not a diagnosis; use "
+           "alongside clinical judgement.")
 
 patients = db_call(pstore.list_patients)
 if not patients:
@@ -44,27 +44,21 @@ if not hist:
 
 latest = hist[-1]
 pc = latest["predicted_class"]
-c1, c2, c3 = st.columns([2, 1, 1])
-c1.metric("Latest estimate", schema.CLASS_DISPLAY[pc])
-c2.metric("Confidence", latest["confidence_label"])
-c3.metric("Activity source", "Apple Watch" if latest["activity_source"] == "watch" else "Typed")
-st.caption(f"Saved {pd.Timestamp(latest['timestamp']):%d %b %Y, %H:%M} UTC · "
-           f"model {latest['model_version']}")
-prob_chart({"Probability": latest["probabilities"]})
-render_factors(latest.get("top_factors") or [], pc)
+probs = latest["probabilities"]
+result_card(pc, lead="Latest result", who="Patient")
+summary_points(latest, whose="the patient's")
+st.caption(f"Saved {local_time(latest['timestamp'])} · model version {latest['model_version']}")
+render_factors(latest.get("top_factors") or [], pc, whose="the patient's")
+st.markdown("#### How likely each group is")
+prob_chart(probs, highlight=pc)
+groups_explainer()
 
-if len(hist) > 1:
-    OBESE = ["Obesity_Type_I", "Obesity_Type_II", "Obesity_Type_III"]
+if len({pd.Timestamp(h["timestamp"]).date() for h in hist}) > 1:
     df = pd.DataFrame([{"When": pd.Timestamp(h["timestamp"]),
-                        "P(any obesity category)": sum(h["probabilities"][c] for c in OBESE),
-                        "Most likely category": schema.CLASS_DISPLAY[h["predicted_class"]]}
-                       for h in hist])
-    st.subheader("Trend")
-    st.altair_chart(alt.Chart(df).mark_line(point=True).encode(
-        x=alt.X("When:T", title=None),
-        y=alt.Y("P(any obesity category):Q", axis=alt.Axis(format="%"),
-                scale=alt.Scale(domain=[0, 1])),
-        tooltip=["When:T", "Most likely category"]))
+                        "Chance": chance_of_obesity(h["probabilities"]),
+                        "Result": group_name(h["predicted_class"])} for h in hist])
+    st.markdown("#### Chance of obesity over time")
+    trend_chart(df)
 
 st.divider()
 st.subheader("Review the latest assessment")
@@ -72,8 +66,8 @@ for r in reviews.get(latest["id"], []):
     st.write(f"Reviewed {pd.Timestamp(r['reviewed_at']):%d %b %Y} by {r['physician_email']}:")
     st.info(r["note"])
 with st.form("review", clear_on_submit=True):
-    note = st.text_area("Feedback for the patient (optional, max 500 characters)", max_chars=500)
-    if st.form_submit_button("Mark reviewed", type="primary"):
+    note = st.text_area("Feedback for the patient (optional, up to 500 characters)", max_chars=500)
+    if st.form_submit_button("Mark as reviewed", type="primary"):
         try:
             db_call(pstore.add_review, pid, latest["id"], note)
             st.success("Review saved. The patient will see it on their History page.")

@@ -2,12 +2,13 @@ import streamlit as st
 
 import auth
 import uae_context
-from ui import db_call
+from ui import db_call, stat_card
 
 store = auth.get_store()
-st.title("UAE context")
-st.write("Published UAE obesity prevalence for people like you. This is shown **next to** "
-         "your result for context only — it is never combined with the model's estimate.")
+st.title("Obesity in the UAE")
+st.write("How common obesity is among people in the UAE who are similar to you, from official "
+         "statistics. This is shown **for context only**: it is about the population, not about "
+         "you, and it is never mixed into your own result.")
 
 profile = db_call(store.get_profile) or {}
 age = profile.get("age")
@@ -17,15 +18,22 @@ if age:
 gender_default = {0: 0, 1: 1}.get(profile.get("gender"), 2)
 
 c1, c2, c3 = st.columns(3)
-band = c1.selectbox("Age band", uae_context.AGE_BANDS, index=default_band)
+band = c1.selectbox("Age group", uae_context.AGE_BANDS, index=default_band)
 gender = c2.selectbox("Gender", uae_context.GENDERS, index=gender_default)
-nat = c3.selectbox("Nationality group", uae_context.NATIONALITY_GROUPS, index=2)
+nat = c3.selectbox("Nationality", uae_context.NATIONALITY_GROUPS, index=2)
 
 hit = uae_context.lookup(band, gender, nat)
 if hit is None:
-    st.info("UAE reference figures haven't been added yet (data/uae_context.csv).")
+    st.info("UAE figures haven't been added yet.")
 else:
-    st.metric("Obesity prevalence", f"{hit['prevalence_pct']:.1f}%")
     m = hit["matched_on"]
-    st.caption(f"Group: age {m['age_band']}, {m['gender']}, {m['nationality_group']} · "
-               f"Source: {hit.get('source') or '—'} ({hit.get('year') or 'n.d.'})")
+    pct = hit["prevalence_pct"]
+    who = {"Female": "women", "Male": "men"}.get(m["gender"], "people")
+    group = f"{who} aged {m['age_band']}"
+    if m["nationality_group"] != "All":
+        group += f", {m['nationality_group']}"
+    stat_card("People in this group who have obesity", f"{pct:.1f}%",
+              f"About {round(pct / 10)} in every 10 {group}." if pct >= 10
+              else f"About {round(pct)} in every 100 {group}.")
+    st.caption(f"Obesity here means a BMI of 30 or more. Source: {hit.get('source') or 'not given'} "
+               f"({hit.get('year') or 'no date'}).")
