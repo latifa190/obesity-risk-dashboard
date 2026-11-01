@@ -160,3 +160,41 @@ def resolve_activity_level(valid_days: list[dict], typed_fallback: int) -> tuple
     last7 = sorted(valid_days, key=lambda r: r["date"])[-REQUIRED_DAYS:]
     active = sum(1 for d in last7 if d["exercise_minutes"] >= ACTIVE_DAY_MINUTES)
     return count_to_level(active), "watch", REQUIRED_DAYS
+
+
+# -- automatic upload health (iPhone Shortcut -> submit_activity) -------------
+SYNC_LATE_HOURS = 36        # a nightly upload older than this means a missed night
+
+
+def sync_health(uploads: list[dict], now: dt.datetime, today: dt.date) -> tuple[str, str]:
+    """Judge the automatic sync from the upload log (newest first).
+
+    Returns (level, message), level one of "none", "ok", "warning", "error".
+    `now` is the current UTC time; `today` is the user's local date.
+    """
+    if not uploads:
+        return "none", ("No automatic uploads have arrived yet. Run the Shortcut once by hand "
+                        "to check it, then let the nightly automation take over.")
+    last = uploads[0]
+    received = last["received_at"]
+    if received.tzinfo is None:                       # SQLite drops the timezone
+        received = received.replace(tzinfo=dt.timezone.utc)
+    hours = (now - received).total_seconds() / 3600
+    if hours > SYNC_LATE_HOURS:
+        days = int(hours // 24)
+        return "warning", (f"Nothing has arrived for {days} day{'s' if days != 1 else ''}. "
+                           "The nightly automation may not have run: check it is set to "
+                           "\"Run Immediately\" and runs while the iPhone is usually unlocked.")
+    if last["status"] in ("error", "empty"):
+        return "error", (f"The last upload saved nothing: {last.get('message') or 'unknown problem'}. "
+                         "Open the Shortcut and run it by hand to see what it sends.")
+    if last.get("days_worn", 0) == 0:
+        return "warning", ("The last upload arrived but had no worn days (all under "
+                           f"{MIN_STEPS_WORN:,} steps). Health data may have been locked, or the "
+                           "Watch hadn't synced to the iPhone yet.")
+    if last.get("last_day") and last["last_day"] < today - dt.timedelta(days=1):
+        return "warning", (f"The newest day in the last upload is {last['last_day']:%d %b}. "
+                           "The Watch may not be syncing to the iPhone's Health app.")
+    if last["status"] == "partial":
+        return "warning", f"Saved, but {last.get('message') or 'some rows could not be read'}."
+    return "ok", "Automatic sync is working."

@@ -109,6 +109,22 @@ phone_upload_tokens = Table(
     Column("last_used_at", DateTime(timezone=True)),
 )
 
+# Upload history for the phone link: one row per call to submit_activity
+# (written only by that SQL function; the app just reads it).
+phone_uploads = Table(
+    "phone_uploads", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", String(255), ForeignKey("users.user_id"), nullable=False, index=True),
+    Column("received_at", DateTime(timezone=True), nullable=False),
+    Column("status", String(16), nullable=False),     # ok | partial | empty | error
+    Column("rows_received", Integer, nullable=False, server_default="0"),
+    Column("rows_saved", Integer, nullable=False, server_default="0"),
+    Column("rows_skipped", Integer, nullable=False, server_default="0"),
+    Column("days_worn", Integer, nullable=False, server_default="0"),
+    Column("first_day", Date), Column("last_day", Date),
+    Column("message", String(200)),
+)
+
 MAX_NOTE_LENGTH = 500
 
 
@@ -157,6 +173,16 @@ def init_db(engine: Engine) -> None:
         metadata.create_all(engine)
     except SQLAlchemyError as e:
         raise StorageError(f"Could not initialise database: {e}") from e
+    if engine.dialect.name == "postgresql":
+        # Supabase's Data API exposes every table in "public"; without row-level
+        # security a new table would be readable with the publishable key. The
+        # app connects as the table owner, so RLS never blocks the app itself.
+        for t in metadata.sorted_tables:
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(f'alter table "{t.name}" enable row level security')
+            except SQLAlchemyError:
+                pass    # e.g. not the owner; sql/*.sql enables it as well
 
 
 def _now() -> dt.datetime:
@@ -391,6 +417,17 @@ class UserStore:
             return dict(row._mapping) if row else None
         return self._run(fn)
 
+    def get_phone_uploads(self, limit: int = 30) -> list[dict]:
+        """Most recent automatic uploads first."""
+        def fn(conn):
+            rows = conn.execute(select(phone_uploads)
+                                .where(phone_uploads.c.user_id == self.user_id)
+                                .order_by(phone_uploads.c.received_at.desc(),
+                                          phone_uploads.c.id.desc())
+                                .limit(limit)).all()
+            return [dict(r._mapping) for r in rows]
+        return self._run(fn)
+
     def revoke_phone_token(self) -> None:
         def fn(conn):
             conn.execute(delete(phone_upload_tokens)
@@ -403,6 +440,7 @@ class UserStore:
         def fn(conn):
             conn.execute(delete(phone_upload_tokens)
                          .where(phone_upload_tokens.c.user_id == self.user_id))
+            conn.execute(delete(phone_uploads).where(phone_uploads.c.user_id == self.user_id))
             conn.execute(delete(physician_reviews)
                          .where(physician_reviews.c.patient_user_id == self.user_id))
             conn.execute(delete(physician_shares)
