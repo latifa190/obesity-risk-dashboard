@@ -139,6 +139,22 @@ def test_upload_history_on_activity_page(app, tmp_path):
     assert not at.exception
     assert any("saved nothing" in e.value for e in at.error)
     assert any("Last synced" in m.value for m in at.markdown)
-    assert len(at.dataframe) == 1                                   # just the history table
-    hist = at.dataframe[0].value
+    hist = at.dataframe[0].value                                    # upload history
     assert list(hist["Result"]) == ["No days sent", "Saved"]
+    assert any("No days recorded" in i.value for i in at.info)       # no days saved yet
+
+    store = storage.UserStore(engine, user)
+    today = dt.date.today()
+    store.save_activity_days([{"date": today - dt.timedelta(days=i),
+                               "steps": 500 if i == 1 else 8000 + i,
+                               "exercise_minutes": 45 if i % 2 == 0 else 10,
+                               "valid_day": i != 1}
+                              for i in range(9)])
+    at.run()
+    assert not at.exception
+    days = at.dataframe[-1].value                                   # recorded days
+    assert len(days) == 9 and days["Date"][0] == f"{today:%a %d %b}"
+    assert list(days["Watch worn?"][:3]) == ["Yes", "No", "Yes"]
+    assert list(days["Exercise day?"][:3]) == ["Yes", "–", "Yes"]
+    assert list(days["Used for your result?"]).count("Yes") == 7
+    assert days["Used for your result?"][1] == "" and days["Used for your result?"][8] == ""
