@@ -7,8 +7,9 @@
 --   JSON    {"p_token": "<phone link code>", "p_csv": "date,steps,exercise_minutes\n2026-10-20,8432,35\n..."}
 --
 -- The phone link code is created on the app's Account page; only its SHA-256
--- hash is stored. A wrong/missing code saves nothing. The function can only
--- write activity days for the user who owns the code, and nothing else in the
+-- hash is stored. A wrong/missing code saves nothing (and isn't logged: there is
+-- no user to log it for). Every call with a valid code is logged in phone_uploads.
+-- The function can only write activity days for the user who owns the code, and nothing else in the
 -- database is reachable through the public API (row-level security, below).
 
 create table if not exists phone_upload_tokens (
@@ -18,6 +19,24 @@ create table if not exists phone_upload_tokens (
     last_used_at  timestamptz
 );
 alter table phone_upload_tokens enable row level security;
+
+-- Upload history: one row per call from the Shortcut (kept 90 days), so the
+-- app's Apple Watch page can show "Last synced" and flag missed nights.
+create table if not exists phone_uploads (
+    id            serial primary key,
+    user_id       varchar(255) not null references users(user_id),
+    received_at   timestamptz  not null,
+    status        varchar(16)  not null,      -- 'ok' | 'partial' | 'empty' | 'error'
+    rows_received integer      not null default 0,
+    rows_saved    integer      not null default 0,
+    rows_skipped  integer      not null default 0,
+    days_worn     integer      not null default 0,
+    first_day     date,
+    last_day      date,
+    message       varchar(200)
+);
+create index if not exists ix_phone_uploads_user_id on phone_uploads(user_id);
+alter table phone_uploads enable row level security;
 
 create or replace function public.submit_activity(p_token text, p_csv text)
 returns json
@@ -39,19 +58,28 @@ declare
   v_rows    integer := 0;
   v_saved   integer := 0;
   v_skipped integer := 0;
+  v_worn    integer := 0;
+  v_first   date;
+  v_last    date;
+  v_status  text;
+  v_msg     text;
 begin
   if p_token is null or length(p_token) < 20 or p_csv is null then
     raise exception 'Invalid request' using errcode = '28000';
   end if;
-  if length(p_csv) > 20000 then
-    raise exception 'File too large' using errcode = '22023';
-  end if;
-
   select user_id into v_user
     from phone_upload_tokens
    where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex');
   if v_user is null then
     raise exception 'Unknown phone link code' using errcode = '28000';
+  end if;
+
+  -- From here on the user is known, so problems are logged (and returned)
+  -- instead of raised: a raised error would roll the log row back too.
+  if length(p_csv) > 20000 then
+    insert into phone_uploads (user_id, received_at, status, message)
+    values (v_user, now(), 'error', 'File too large');
+    return json_build_object('saved', 0, 'skipped', 0, 'error', 'File too large');
   end if;
 
   foreach v_line in array regexp_split_to_array(replace(p_csv, E'\r', ''), E'\n') loop
@@ -91,10 +119,30 @@ begin
     insert into activity_days (user_id, date, steps, exercise_minutes, valid_day)
     values (v_user, v_date, v_steps, v_minutes, v_steps >= 1000);
     v_saved := v_saved + 1;
+    if v_steps >= 1000 then v_worn := v_worn + 1; end if;
+    v_first := least(v_first, v_date);
+    v_last  := greatest(v_last, v_date);
   end loop;
 
+  v_status := case when v_saved = 0 and v_skipped = 0 then 'empty'
+                   when v_saved = 0 then 'error'
+                   when v_skipped > 0 then 'partial'
+                   else 'ok' end;
+  v_msg := case v_status
+             when 'empty' then 'No days in the upload (was the iPhone locked?)'
+             when 'error' then 'No rows could be read'
+             when 'partial' then v_skipped || case when v_skipped = 1 then ' row' else ' rows' end
+                                || ' could not be read'
+           end;
+  insert into phone_uploads (user_id, received_at, status, rows_received, rows_saved,
+                             rows_skipped, days_worn, first_day, last_day, message)
+  values (v_user, now(), v_status, least(v_rows, 60), v_saved, v_skipped, v_worn,
+          v_first, v_last, v_msg);
+  delete from phone_uploads where user_id = v_user and received_at < now() - interval '90 days';
+
   update phone_upload_tokens set last_used_at = now() where user_id = v_user;
-  return json_build_object('saved', v_saved, 'skipped', v_skipped);
+  return json_build_object('saved', v_saved, 'skipped', v_skipped,
+                           'newest_day', v_last, 'status', v_status);
 end;
 $$;
 

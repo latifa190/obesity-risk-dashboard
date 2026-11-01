@@ -86,3 +86,6 @@ alter table physician_access_events enable row level security;
 
 -- Old shared-password reviewer log (no longer used by the app):
 -- drop table if exists reviewer_access_events;
+
+-- Automatic Watch upload (phone link code + upload history): see sql/phone_upload.sql,
+-- which creates phone_upload_tokens and phone_uploads with row-level security.
