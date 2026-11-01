@@ -32,23 +32,23 @@ def test_login_profile_and_assessment_flow(app):
     at.number_input[0].set_value(23)
     for box in sb:
         box.select_index(1)
-    next(b for b in at.button if b.label == "Save profile").click().run()
+    next(b for b in at.button if b.label == "Save my answers").click().run()
     assert not at.exception
-    assert any("Profile saved" in s.value for s in at.success)
+    assert any("Your answers are saved" in s.value for s in at.success)
 
     at.switch_page("app_pages/assessment.py").run()
-    btn = next(b for b in at.button if b.label == "Update assessment")
+    btn = next(b for b in at.button if b.label in ("Get my assessment", "Update my assessment"))
     assert not btn.disabled
     btn.click().run()
     assert not at.exception
-    assert any(c.value == "Most likely category" for c in at.caption)
+    assert any("What this means" in m.value for m in at.markdown)
 
     # what-if: change activity, nothing new saved
     at.selectbox(key="wi_faf").select_index(3).run()
     assert not at.exception
     at.switch_page("app_pages/history.py").run()
     assert not at.exception
-    assert len(at.dataframe) == 1 and len(at.dataframe[0].value) == 1
+    assert len(at.table) == 1 and len(at.table[0].value) == 1
 
 
 def test_assessment_page_with_empty_profile_does_not_crash(app):
@@ -56,7 +56,7 @@ def test_assessment_page_with_empty_profile_does_not_crash(app):
     at.button[0].click().run()
     at.switch_page("app_pages/assessment.py").run()
     assert not at.exception
-    assert any("Complete your profile" in w.value for w in at.warning)
+    assert any("Please finish your questionnaire" in w.value for w in at.warning)
 
 
 def test_physician_sees_only_shared_patient(app):
