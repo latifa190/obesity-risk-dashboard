@@ -116,3 +116,35 @@ else:
     st.success(f"In your last {n} worn days you exercised on {active} days, which matches "
                f"\"**{schema.OPTIONS['faf'][level]}**\". This will be used in your next "
                "assessment (you can still change it on the Assessment page).")
+
+st.divider()
+st.subheader("Your recorded days")
+recent_days = sorted((d for d in stored
+                      if (dt.date.today() - d["date"]).days < activity.RECENT_WINDOW_DAYS),
+                     key=lambda d: d["date"], reverse=True)
+if not recent_days:
+    st.info(f"No days recorded in the last {activity.RECENT_WINDOW_DAYS} days yet.")
+else:
+    used = ({d["date"] for d in sorted(valid, key=lambda d: d["date"])[-activity.REQUIRED_DAYS:]}
+            if len(valid) >= activity.REQUIRED_DAYS else set())
+    rows = []
+    for d in recent_days:
+        worn = activity.validate_day(d)
+        mins = d["exercise_minutes"]
+        rows.append({
+            "Date": f"{d['date']:%a %d %b}",
+            "Steps": d["steps"],
+            "Exercise minutes": mins,
+            "Watch worn?": "Yes" if worn else "No",
+            "Exercise day?": ("Yes" if mins is not None and mins >= activity.ACTIVE_DAY_MINUTES
+                              else "No") if worn else "–",
+            "Used for your result?": "Yes" if d["date"] in used else "",
+        })
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
+                 column_config={"Steps": st.column_config.NumberColumn(format="%d"),
+                                "Exercise minutes": st.column_config.NumberColumn(format="%d")})
+    st.caption(f"Last {activity.RECENT_WINDOW_DAYS} days, newest first. Worn = at least "
+               f"{activity.MIN_STEPS_WORN:,} steps; exercise day = at least "
+               f"{activity.ACTIVE_DAY_MINUTES} exercise minutes. \"Used for your result\" marks the "
+               f"{activity.REQUIRED_DAYS} most recent worn days the app counts. A day sent again "
+               "in a later upload replaces the earlier value.")
