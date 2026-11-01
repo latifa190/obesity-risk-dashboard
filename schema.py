@@ -21,36 +21,85 @@ CATEGORY_LABELS: list[str] = [
 ]
 
 # Human-friendly names for display (explanations, what-if, history).
+# Plain words for people with no health or data background.
 DISPLAY_NAMES: dict[str, str] = {
     "age": "Age",
     "gender": "Gender",
     "family_history": "Family history of overweight",
-    "favc": "Frequent high-calorie food",
+    "favc": "Eating high-calorie foods often",
     "fcvc": "Vegetables with meals",
     "ncp": "Main meals per day",
-    "caec": "Eating between meals",
+    "caec": "Snacking between meals",
     "smoke": "Smoking",
-    "ch2o": "Daily water intake",
-    "scc": "Monitors calories",
-    "calc": "Alcohol consumption",
-    "mtrans": "Usual transportation",
-    "tue": "Daily screen time",
-    "faf": "Physical activity frequency",
+    "ch2o": "Water per day",
+    "scc": "Keeping track of calories",
+    "calc": "Alcohol",
+    "mtrans": "How you usually get around",
+    "tue": "Screen time per day",
+    "faf": "Exercise per week",
 }
 
+# The model's 7 classes keep their dataset names internally (CATEGORY_LABELS);
+# these are the words users see everywhere.
 CLASS_DISPLAY: dict[str, str] = {
-    "Insufficient_Weight": "Insufficient weight",
-    "Normal_Weight": "Normal weight",
-    "Overweight_Level_I": "Overweight (level I)",
-    "Overweight_Level_II": "Overweight (level II)",
-    "Obesity_Type_I": "Obesity (type I)",
-    "Obesity_Type_II": "Obesity (type II)",
-    "Obesity_Type_III": "Obesity (type III)",
+    "Insufficient_Weight": "Underweight",
+    "Normal_Weight": "Healthy weight",
+    "Overweight_Level_I": "Overweight (level 1)",
+    "Overweight_Level_II": "Overweight (level 2)",
+    "Obesity_Type_I": "Obesity (level 1)",
+    "Obesity_Type_II": "Obesity (level 2)",
+    "Obesity_Type_III": "Obesity (level 3)",
 }
+
+# One plain sentence per group. BMI ranges are the ones the dataset authors
+# used (Palechor & de la Hoz Manotas, 2019); they give one overweight band
+# (25-29.9) and do not say where level 1 ends and level 2 begins.
+CLASS_EXPLAIN: dict[str, str] = {
+    "Insufficient_Weight": "Below a healthy weight for your height (BMI under 18.5).",
+    "Normal_Weight": "A healthy weight for your height (BMI 18.5 to 24.9).",
+    "Overweight_Level_I": "Somewhat above a healthy weight (lower part of BMI 25 to 29.9).",
+    "Overweight_Level_II": "Above a healthy weight (upper part of BMI 25 to 29.9).",
+    "Obesity_Type_I": "Well above a healthy weight (BMI 30 to 34.9).",
+    "Obesity_Type_II": "Far above a healthy weight (BMI 35 to 39.9).",
+    "Obesity_Type_III": "Very far above a healthy weight (BMI 40 or more).",
+}
+
+# Everyday words for the result summary (no medical terms).
+CLASS_MEANING: dict[str, str] = {
+    "Insufficient_Weight": "weighed less than is healthy for their height",
+    "Normal_Weight": "had a healthy weight for their height",
+    "Overweight_Level_I": "weighed a little more than is healthy for their height",
+    "Overweight_Level_II": "weighed more than is healthy for their height",
+    "Obesity_Type_I": "weighed a lot more than is healthy for their height",
+    "Obesity_Type_II": "weighed much more than is healthy for their height",
+    "Obesity_Type_III": "weighed very much more than is healthy for their height",
+}
+CLASS_LEVEL_NOTE: dict[str, str] = {
+    "Insufficient_Weight": "",
+    "Normal_Weight": "",
+    "Overweight_Level_I": "Overweight has 2 levels; level 1 is the milder one.",
+    "Overweight_Level_II": "Overweight has 2 levels; level 2 is the higher one, just below obesity.",
+    "Obesity_Type_I": "Obesity has 3 levels; level 1 is the mildest.",
+    "Obesity_Type_II": "Obesity has 3 levels; level 2 is the middle one.",
+    "Obesity_Type_III": "Obesity has 3 levels; level 3 is the most serious.",
+}
+CLASS_HEALTH_NOTE: dict[str, str] = {
+    "Insufficient_Weight": "Being underweight can also affect health, for example energy levels and bone strength.",
+    "Normal_Weight": "This is the group linked with the lowest weight-related health risks.",
+    "Overweight_Level_I": "Being overweight can raise the risk of health problems over time.",
+    "Overweight_Level_II": "Being overweight can raise the risk of health problems over time.",
+    "Obesity_Type_I": "Obesity raises the risk of health problems such as type 2 diabetes and heart disease.",
+    "Obesity_Type_II": "Obesity raises the risk of health problems such as type 2 diabetes and heart disease.",
+    "Obesity_Type_III": "This level carries the highest risk of health problems such as type 2 diabetes and heart disease.",
+}
+
+BMI_NOTE = ("BMI (body mass index) compares your weight with your height: "
+            "weight in kg divided by height in metres squared.")
 
 # ---------------------------------------------------------------------------
 # Allowed answers. For every categorical/ordinal question:
 #   code (what the model sees)  ->  label (what the user sees)
+# Codes never change (the model was trained on them); only the words do.
 # The UCI raw-file value for each code is in RAW_VALUE_TO_CODE below.
 # ---------------------------------------------------------------------------
 AGE_MIN, AGE_MAX = 14, 61  # range covered by the UCI training data
@@ -61,33 +110,55 @@ OPTIONS: dict[str, dict[int, str]] = {
     "favc": {0: "No", 1: "Yes"},
     "fcvc": {1: "Never", 2: "Sometimes", 3: "Always"},
     "ncp": {1: "One", 2: "Two", 3: "Three", 4: "More than three"},
-    "caec": {0: "No", 1: "Sometimes", 2: "Frequently", 3: "Always"},
+    "caec": {0: "Never", 1: "Sometimes", 2: "Often", 3: "Always"},
     "smoke": {0: "No", 1: "Yes"},
-    "ch2o": {1: "Less than 1 litre", 2: "1–2 litres", 3: "More than 2 litres"},
+    "ch2o": {1: "Less than 1 litre (under 4 glasses)", 2: "1 to 2 litres (4 to 8 glasses)",
+             3: "More than 2 litres (over 8 glasses)"},
     "scc": {0: "No", 1: "Yes"},
-    "calc": {0: "No", 1: "Sometimes", 2: "Frequently", 3: "Always"},
-    "mtrans": {0: "Automobile", 1: "Motorbike", 2: "Bike",
-               3: "Public transportation", 4: "Walking"},
-    "tue": {0: "0–2 hours", 1: "3–5 hours", 2: "More than 5 hours"},
-    "faf": {0: "I do not exercise", 1: "1–2 days a week",
-            2: "2–4 days a week", 3: "4–5 days a week"},
+    "calc": {0: "Never", 1: "Sometimes", 2: "Often", 3: "Always"},
+    "mtrans": {0: "Car", 1: "Motorbike", 2: "Bicycle",
+               3: "Public transport (bus, metro, tram)", 4: "Walking"},
+    "tue": {0: "0 to 2 hours", 1: "3 to 5 hours", 2: "More than 5 hours"},
+    "faf": {0: "I don't exercise", 1: "1 to 2 days a week",
+            2: "2 to 4 days a week", 3: "4 to 5 days a week"},
 }
 
+# Same meaning as the original survey (Palechor & de la Hoz Manotas, 2019),
+# reworded with examples so anyone can answer it.
 QUESTIONS: dict[str, str] = {
     "age": "How old are you?",
-    "gender": "Gender",
-    "family_history": "Has a family member suffered or suffers from overweight?",
-    "favc": "Do you eat high-calorie food frequently?",
-    "fcvc": "Do you usually eat vegetables in your meals?",
-    "ncp": "How many main meals do you have daily?",
-    "caec": "Do you eat any food between meals?",
+    "gender": "What is your gender?",
+    "family_history": "Has anyone in your family been overweight or had obesity?",
+    "favc": "Do you often eat high-calorie foods?",
+    "fcvc": "Do you usually eat vegetables with your meals?",
+    "ncp": "How many main meals do you eat a day?",
+    "caec": "Do you eat snacks between meals?",
     "smoke": "Do you smoke?",
-    "ch2o": "How much water do you drink daily?",
-    "scc": "Do you monitor the calories you eat daily?",
+    "ch2o": "How much water do you drink a day?",
+    "scc": "Do you keep track of the calories you eat each day?",
     "calc": "How often do you drink alcohol?",
-    "mtrans": "Which transportation do you usually use?",
-    "tue": "How much time do you use technological devices (phone, games, TV, computer) daily?",
-    "faf": "How often do you have physical activity?",
+    "mtrans": "How do you usually get around?",
+    "tue": "How much time do you spend on screens each day?",
+    "faf": "On how many days a week do you exercise?",
+}
+
+# Shown under each question: examples so the question means the same to everyone.
+QUESTION_HELP: dict[str, str] = {
+    "age": "",
+    "gender": "",
+    "family_history": "Any family member, for example a parent, brother, sister or grandparent.",
+    "favc": "For example fast food, fried food, sweets, cakes, chips, or sugary drinks such as soft drinks.",
+    "fcvc": "Including salads and cooked vegetables.",
+    "ncp": "Breakfast, lunch and dinner count as main meals. Do not count snacks.",
+    "caec": "For example chips, biscuits, chocolate or fruit eaten between your main meals.",
+    "smoke": "",
+    "ch2o": "One glass is about 250 ml. Count water only.",
+    "scc": "For example using a calorie-counting app or reading the calories on food labels.",
+    "calc": "",
+    "mtrans": "Your usual way of getting to university, work or the shops.",
+    "tue": "Phone, computer, TV and video games, all added together.",
+    "faf": ("Activity that makes you breathe harder for about 30 minutes or more, for example "
+            "the gym, a sport, swimming or brisk walking."),
 }
 
 # Nominal features (no natural order) — one-hot encoded INSIDE the model
