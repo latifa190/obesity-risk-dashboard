@@ -33,13 +33,59 @@ def test_code_is_hashed_replaced_and_revoked(engine):
     assert s.get_phone_link() is None
 
 
+def _log(engine, user, when, status="ok", saved=14, worn=10, last_day=None, message=None):
+    with engine.begin() as c:
+        c.execute(storage.phone_uploads.insert().values(
+            user_id=user, received_at=when, status=status, rows_received=saved,
+            rows_saved=saved, days_worn=worn, last_day=last_day, message=message))
+
+
 def test_delete_account_removes_phone_link(engine):
     s = storage.UserStore(engine, "google:a")
     s.ensure_user()
     s.create_phone_token()
+    _log(engine, "google:a", dt.datetime.now(dt.timezone.utc))
     s.delete_account()
     with engine.connect() as c:
         assert c.execute(select(storage.phone_upload_tokens)).all() == []
+        assert c.execute(select(storage.phone_uploads)).all() == []
+
+
+def test_upload_history_newest_first_and_own_rows_only(engine):
+    a = storage.UserStore(engine, "google:a"); a.ensure_user()
+    b = storage.UserStore(engine, "google:b"); b.ensure_user()
+    t0 = dt.datetime(2026, 11, 1, 18, 0, tzinfo=dt.timezone.utc)
+    for i in range(3):
+        _log(engine, "google:a", t0 + dt.timedelta(days=i), saved=10 + i)
+    _log(engine, "google:b", t0 + dt.timedelta(days=5))
+    got = a.get_phone_uploads()
+    assert [u["rows_saved"] for u in got] == [12, 11, 10]
+    assert len(a.get_phone_uploads(limit=2)) == 2
+    assert b.get_phone_uploads()[0]["user_id"] == "google:b" and len(b.get_phone_uploads()) == 1
+
+
+def test_sync_health_messages():
+    import activity
+    now = dt.datetime(2026, 11, 2, 18, 0, tzinfo=dt.timezone.utc)
+    today = dt.date(2026, 11, 2)
+    def up(hours_ago=2, **kw):
+        row = {"received_at": now - dt.timedelta(hours=hours_ago), "status": "ok",
+               "rows_saved": 14, "days_worn": 10, "last_day": today, "message": None}
+        row.update(kw)
+        return [row]
+    assert activity.sync_health([], now, today)[0] == "none"
+    assert activity.sync_health(up(), now, today) == ("ok", "Automatic sync is working.")
+    level, msg = activity.sync_health(up(hours_ago=60), now, today)
+    assert level == "warning" and "2 days" in msg
+    assert activity.sync_health(up(status="empty", rows_saved=0, days_worn=0,
+                                   message="No days"), now, today)[0] == "error"
+    assert "no worn days" in activity.sync_health(up(days_worn=0), now, today)[1]
+    assert "newest day" in activity.sync_health(
+        up(last_day=today - dt.timedelta(days=3)), now, today)[1]
+    assert activity.sync_health(up(status="partial", message="2 rows could not be read"),
+                                now, today)[0] == "warning"
+    naive = up()[0] | {"received_at": (now - dt.timedelta(hours=1)).replace(tzinfo=None)}
+    assert activity.sync_health([naive], now, today)[0] == "ok"      # SQLite timestamps
 
 
 PG_URL = os.environ.get("TEST_POSTGRES_URL")
@@ -66,7 +112,8 @@ def pg_engine():
     with e.begin() as c:
         # Mimic Supabase: anon has table grants, RLS is what blocks it.
         c.execute(text("grant select, insert, update, delete on all tables in schema public to anon"))
-        for t in ("users", "profiles", "activity_days", "assessments", "phone_upload_tokens"):
+        for t in ("users", "profiles", "activity_days", "assessments", "phone_upload_tokens",
+                  "phone_uploads"):
             c.execute(text(f"alter table {t} enable row level security"))
     yield e
     e.dispose()
@@ -86,13 +133,33 @@ def test_function_saves_days_for_code_owner_only(pg_engine):
     today = dt.date.today()
     rows = [f"{today - dt.timedelta(days=i)},{9000 + i},{30 + i}" for i in range(8)]
     out = call_as_anon(pg_engine, code, "date,steps,exercise_minutes\n" + "\n".join(rows))
-    assert out == {"saved": 8, "skipped": 0}
+    assert out == {"saved": 8, "skipped": 0, "newest_day": str(today), "status": "ok"}
+    log = a.get_phone_uploads()
+    assert len(log) == 1 and log[0]["status"] == "ok" and log[0]["rows_saved"] == 8
+    assert log[0]["days_worn"] == 8 and log[0]["last_day"] == today
+    assert log[0]["first_day"] == today - dt.timedelta(days=7)
     assert len(a.get_activity_days()) == 8 and b.get_activity_days() == []
     assert a.get_phone_link()["last_used_at"] is not None
     # Re-upload replaces the same dates instead of duplicating them.
     out = call_as_anon(pg_engine, code, f"date,steps,exercise_minutes\n{today},500,0\r\n")
     days = {d["date"]: d for d in a.get_activity_days()}
     assert len(days) == 8 and days[today]["steps"] == 500 and days[today]["valid_day"] is False
+    log = a.get_phone_uploads()
+    assert len(log) == 2 and log[0]["days_worn"] == 0 and b.get_phone_uploads() == []
+
+
+@pg
+def test_empty_and_oversized_uploads_are_logged(pg_engine):
+    a = storage.UserStore(pg_engine, "google:a"); a.ensure_user()
+    code = a.create_phone_token()
+    # What a run on a locked iPhone can look like: just the header.
+    out = call_as_anon(pg_engine, code, "date,steps,exercise_minutes\n")
+    assert out["saved"] == 0 and out["status"] == "empty"
+    out = call_as_anon(pg_engine, code, "x" * 20001)
+    assert out["error"] == "File too large"
+    log = a.get_phone_uploads()
+    assert [u["status"] for u in log] == ["error", "empty"]
+    assert "locked" in log[1]["message"] and log[0]["message"] == "File too large"
 
 
 @pg
@@ -109,7 +176,9 @@ def test_bad_rows_skipped_and_good_rows_kept(pg_engine):
            f"{t + dt.timedelta(days=5)},5000,10\n"      # future
            f"{t - dt.timedelta(days=4)},abc,10\n"       # not a number
            "\n")
-    assert call_as_anon(pg_engine, code, csv) == {"saved": 3, "skipped": 4}
+    out = call_as_anon(pg_engine, code, csv)
+    assert (out["saved"], out["skipped"], out["status"]) == (3, 4, "partial")
+    assert a.get_phone_uploads()[0]["message"] == "4 rows could not be read"
     days = {d["date"]: d for d in a.get_activity_days()}
     assert days[t - dt.timedelta(days=1)]["steps"] == 8432
     assert days[t - dt.timedelta(days=2)]["steps"] == 12345
@@ -129,7 +198,7 @@ def test_wrong_or_revoked_code_saves_nothing(pg_engine):
     a.revoke_phone_token()
     with pytest.raises(Exception):
         call_as_anon(pg_engine, code, f"date,steps,exercise_minutes\n{dt.date.today()},5000,40")
-    assert a.get_activity_days() == []
+    assert a.get_activity_days() == [] and a.get_phone_uploads() == []
 
 
 @pg
@@ -138,5 +207,6 @@ def test_public_key_cannot_read_tables(pg_engine):
     a.create_phone_token()
     with pg_engine.begin() as c:
         c.execute(text("set local role anon"))
-        for t in ("users", "activity_days", "assessments", "phone_upload_tokens"):
+        for t in ("users", "activity_days", "assessments", "phone_upload_tokens",
+                  "phone_uploads"):
             assert c.execute(text(f"select count(*) from {t}")).scalar_one() == 0

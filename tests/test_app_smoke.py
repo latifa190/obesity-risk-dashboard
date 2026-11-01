@@ -106,3 +106,39 @@ def test_phone_link_on_account_page(app):
     next(b for b in at.button if b.label == "Disconnect iPhone").click().run()
     assert not at.exception
     assert not any("iPhone connected" in s.value for s in at.success)
+
+
+def test_upload_history_on_activity_page(app, tmp_path):
+    import datetime as dt
+    import storage
+    app.secrets["phone_upload"] = {"supabase_url": "https://example-ref.supabase.co/rest/v1/",
+                                   "api_key": "sb_publishable_test"}
+    at = app.run()
+    at.button[0].click().run()
+    at.switch_page("app_pages/activity.py").run()
+    assert not at.exception
+    assert not any("Automatic sync" in h.value for h in at.subheader)   # not connected yet
+    at.switch_page("app_pages/account.py").run()
+    next(b for b in at.button if b.label == "Create phone link code").click().run()
+    at.switch_page("app_pages/activity.py").run()
+    assert not at.exception
+    assert any("No automatic uploads" in i.value for i in at.info)
+
+    engine = storage.make_engine(f"sqlite:///{tmp_path / 'app.db'}")
+    with engine.begin() as c:
+        user = c.execute(storage.select(storage.phone_upload_tokens.c.user_id)).scalar_one()
+        now = dt.datetime.now(dt.timezone.utc)
+        for hours, status, saved, worn in ((50, "ok", 14, 9), (2, "empty", 0, 0)):
+            c.execute(storage.phone_uploads.insert().values(
+                user_id=user, received_at=now - dt.timedelta(hours=hours), status=status,
+                rows_received=saved, rows_saved=saved, days_worn=worn,
+                first_day=now.date() - dt.timedelta(days=13) if saved else None,
+                last_day=now.date() if saved else None,
+                message=None if saved else "No days in the upload (was the iPhone locked?)"))
+    at.run()
+    assert not at.exception
+    assert any("saved nothing" in e.value for e in at.error)
+    assert any("Last synced" in m.value for m in at.markdown)
+    assert len(at.dataframe) == 1                                   # just the history table
+    hist = at.dataframe[0].value
+    assert list(hist["Result"]) == ["No days sent", "Saved"]
