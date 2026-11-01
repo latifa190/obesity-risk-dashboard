@@ -1,11 +1,15 @@
+import datetime as dt
+from zoneinfo import ZoneInfo
+
 import pandas as pd
 import streamlit as st
 
 import activity
 import auth
 import schema
-from ui import db_call, local_time
+from ui import LOCAL_TZ, db_call, local_time
 
+LOCAL_ZONE = ZoneInfo(LOCAL_TZ)
 store = auth.get_store()
 st.title("Apple Watch activity")
 st.write("Your Apple Watch can answer the questionnaire's exercise question for you, using what it "
@@ -50,14 +54,51 @@ if up is not None:
     elif not errors:
         st.warning("No days found in that file.")
 
+def _local(ts) -> str:
+    t = pd.Timestamp(ts)
+    t = t.tz_localize("UTC") if t.tzinfo is None else t
+    return t.tz_convert(LOCAL_TZ).strftime("%a %d %b, %H:%M")
+
+
+RESULT_LABELS = {"ok": "Saved", "partial": "Partly saved", "empty": "No days sent",
+                 "error": "Failed"}
+
 if auth.phone_upload_config() is not None:
     link = db_call(store.get_phone_link)
-    if link and link["last_used_at"]:
-        st.caption(f"Last automatic upload from your iPhone: "
-                   f"{local_time(link['last_used_at'])}.")
-    elif not link:
+    if not link:
         st.caption("Tip: connect your iPhone on the Account & sharing page to upload "
                    "automatically every day.")
+    else:
+        st.divider()
+        st.subheader("Automatic sync from your iPhone")
+        uploads = db_call(store.get_phone_uploads, 30)
+        now = dt.datetime.now(dt.timezone.utc)
+        level, message = activity.sync_health(uploads, now, now.astimezone(LOCAL_ZONE).date())
+        if uploads:
+            last = uploads[0]
+            newest = f"{last['last_day']:%a %d %b}" if last["last_day"] else "none"
+            st.markdown(f"**Last synced:** {local_time(last['received_at'], '%a %d %b, %H:%M')}  \n"
+                        f"**Days received:** {last['rows_saved']} "
+                        f"({last['days_worn']} with the Watch worn) · **Newest day:** {newest}")
+        {"ok": st.success, "warning": st.warning, "error": st.error,
+         "none": st.info}[level](message)
+        if not uploads and link["last_used_at"]:
+            st.caption(f"Last upload before the history was switched on: "
+                       f"{local_time(link['last_used_at'])}.")
+        if uploads:
+            with st.expander(f"Upload history (last {len(uploads)})"):
+                hist = pd.DataFrame([{
+                    "Received (UAE time)": _local(u["received_at"]),
+                    "Result": RESULT_LABELS.get(u["status"], u["status"]),
+                    "Note": u["message"] or "",
+                    "Days saved": u["rows_saved"],
+                    "Worn days": u["days_worn"],
+                    "Days covered": (f"{u['first_day']:%d %b} – {u['last_day']:%d %b}"
+                                     if u["first_day"] else "–"),
+                } for u in uploads])
+                st.dataframe(hist, hide_index=True, width="stretch")
+                st.caption("Each run of the Shortcut sends the last 14 days, so one missed "
+                           "night is filled in by the next successful upload.")
 
 st.divider()
 st.subheader("What your Watch says right now")
