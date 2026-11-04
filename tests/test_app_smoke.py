@@ -158,3 +158,56 @@ def test_upload_history_on_activity_page(app, tmp_path):
     assert list(days["Exercise day?"][:3]) == ["Yes", "–", "Yes"]
     assert list(days["Used for your result?"]).count("Yes") == 7
     assert days["Used for your result?"][1] == "" and days["Used for your result?"][8] == ""
+
+    store.save_activity_days([{"date": today + dt.timedelta(days=3), "steps": 9000,
+                               "exercise_minutes": 40, "valid_day": False}])
+    at.run()
+    assert len(at.dataframe[-1].value) == 9                         # future day not listed
+    assert any("dated in the future" in w.value for w in at.warning)
+
+
+def test_weight_page_and_status_panel(app, tmp_path):
+    import datetime as dt
+    import storage
+    at = app.run()
+    at.button[0].click().run()
+    at.switch_page("app_pages/weight.py").run()
+    assert not at.exception
+    assert any("complete the questionnaire" in i.value for i in at.info)       # needs age first
+
+    engine = storage.make_engine(f"sqlite:///{tmp_path / 'app.db'}")
+    user = "dev:test-user-a"
+    s = storage.UserStore(engine, user)
+    answers = {"age": 29, "gender": 1, "family_history": 1, "favc": 0, "fcvc": 3, "ncp": 3, "caec": 1,
+               "smoke": 0, "ch2o": 3, "scc": 1, "calc": 0, "mtrans": 4, "tue": 0, "usual_activity_level": 3}
+    s.save_profile(answers)
+    at.run()
+    assert not at.exception
+    assert any(b.label == "Start tracking" for b in at.button)
+    at.number_input[0].set_value(175.0)
+    at.checkbox[0].check()
+    next(b for b in at.button if b.label == "Start tracking").click().run()
+    assert not at.exception
+    assert s.get_body_profile()["height_cm"] == 175.0
+    assert any("first weigh-in" in i.value for i in at.info)
+
+    today = dt.date.today()
+    s.save_weights([{"date": today - dt.timedelta(days=d), "weight_kg": 100 + d * 0.07} for d in range(0, 29, 3)], "file")
+    at.run()
+    assert not at.exception
+    labels = " ".join(m.value for m in at.markdown)
+    assert "Obesity (level 1)" in labels and "57–76 kg" in labels                 # BMI 32.7, healthy range
+    assert any("going down" in x.value for x in at.success)                        # 0.5 kg/week loss detected
+
+    # assessment shows habits (healthy) beside measured status (obese): 'right direction'
+    at.switch_page("app_pages/assessment.py").run()
+    next(b for b in at.button if b.label in ("Get my assessment", "Update my assessment")).click().run()
+    assert not at.exception
+    body = " ".join(m.value for m in at.markdown)
+    assert "Your habits most resemble" in body and "Where you are now" in body
+    assert any("Heading in the right direction" in x.value for x in at.success)
+
+    # under-20 users: page switched off
+    s.save_profile({**answers, "age": 17})
+    at.switch_page("app_pages/weight.py").run()
+    assert not at.exception and any("available from age 20" in i.value for i in at.info)
