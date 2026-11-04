@@ -3,7 +3,7 @@ import streamlit as st
 import activity
 import auth
 from assessment import missing_profile_fields
-from ui import DISCLAIMER, db_call, render_result, stat_card
+from ui import DISCLAIMER, body_status, db_call, render_result, stat_card
 
 store = auth.get_store()
 st.title(f"Hi {auth.display_name().split(' ')[0]} 👋")
@@ -27,7 +27,7 @@ with c3:
     stat_card("Assessments saved", str(n_saved))
 
 if latest:
-    render_result(latest, detailed=False)
+    render_result(latest, detailed=False, body=body_status(store, profile))
     st.page_link("app_pages/assessment.py", label="See the full result and try changing your habits →")
 else:
     st.markdown("#### How it works")

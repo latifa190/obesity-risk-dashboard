@@ -120,8 +120,9 @@ else:
 st.divider()
 st.subheader("Your recorded days")
 recent_days = sorted((d for d in stored
-                      if (dt.date.today() - d["date"]).days < activity.RECENT_WINDOW_DAYS),
+                      if 0 <= (dt.date.today() - d["date"]).days < activity.RECENT_WINDOW_DAYS),
                      key=lambda d: d["date"], reverse=True)
+future_days = sum(1 for d in stored if d["date"] > dt.date.today())
 if not recent_days:
     st.info(f"No days recorded in the last {activity.RECENT_WINDOW_DAYS} days yet.")
 else:
@@ -148,3 +149,6 @@ else:
                f"{activity.ACTIVE_DAY_MINUTES} exercise minutes. \"Used for your result\" marks the "
                f"{activity.REQUIRED_DAYS} most recent worn days the app counts. A day sent again "
                "in a later upload replaces the earlier value.")
+if future_days:
+    st.warning(f"{future_days} saved day{'s are' if future_days != 1 else ' is'} dated in the future "
+               "and won't be used until that date. Check the dates in your file.")

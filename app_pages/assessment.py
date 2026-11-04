@@ -4,7 +4,7 @@ import activity
 import auth
 import schema
 from assessment import build_answers, missing_profile_fields, run_assessment, simulate
-from ui import DISCLAIMER, db_call, group_name, prob_chart, render_factors, render_result
+from ui import DISCLAIMER, body_status, db_call, group_name, prob_chart, render_factors, render_result
 
 store = auth.get_store()
 bundle = auth.get_model()
@@ -64,7 +64,7 @@ if not latest:
     st.info("You don't have an assessment yet. Press the button above to get your first one.")
     st.stop()
 
-render_result(latest)
+render_result(latest, body=body_status(store, profile))
 st.caption(DISCLAIMER)
 
 # ---- What-if (never saved) ----------------------------------------------------

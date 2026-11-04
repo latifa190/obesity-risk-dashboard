@@ -45,7 +45,8 @@ if not hist:
 latest = hist[-1]
 pc = latest["predicted_class"]
 probs = latest["probabilities"]
-result_card(pc, lead="Latest result", who="Patient")
+result_card(pc, lead="The patient's habits most resemble", who="Patient's habits",
+            note="This describes the patient's habits, not their current weight.")
 summary_points(latest, whose="the patient's")
 st.caption(f"Saved {local_time(latest['timestamp'])} · model version {latest['model_version']}")
 render_factors(latest.get("top_factors") or [], pc, whose="the patient's")
