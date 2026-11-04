@@ -125,6 +125,26 @@ phone_uploads = Table(
     Column("message", String(200)),
 )
 
+# Optional measured body data (BMI tracker). Never used as model input:
+# bmi.py only calculates and displays BMI beside the habit-based result.
+body_profiles = Table(
+    "body_profiles", metadata,
+    Column("user_id", String(255), ForeignKey("users.user_id"), primary_key=True),
+    Column("height_cm", Float, nullable=False),
+    Column("consented_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+)
+
+body_weights = Table(
+    "body_weights", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("user_id", String(255), ForeignKey("users.user_id"), nullable=False, index=True),
+    Column("date", Date, nullable=False),
+    Column("weight_kg", Float, nullable=False),
+    Column("source", String(16), nullable=False),     # manual | file | iphone
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
 MAX_NOTE_LENGTH = 500
 
 
@@ -428,6 +448,75 @@ class UserStore:
             return [dict(r._mapping) for r in rows]
         return self._run(fn)
 
+    # -- body data (BMI tracker) -------------------------------------------
+    def set_height(self, height_cm: float) -> None:
+        """Store or update height; the first call records the user's consent."""
+        import bmi
+        h = bmi.validate_height(height_cm)
+
+        def fn(conn):
+            now = _now()
+            if conn.execute(select(body_profiles.c.user_id)
+                            .where(body_profiles.c.user_id == self.user_id)).first():
+                conn.execute(update(body_profiles).where(body_profiles.c.user_id == self.user_id)
+                             .values(height_cm=h, updated_at=now))
+            else:
+                conn.execute(insert(body_profiles).values(user_id=self.user_id, height_cm=h,
+                                                          consented_at=now, updated_at=now))
+        self._run(fn)
+
+    def get_body_profile(self) -> dict | None:
+        def fn(conn):
+            row = conn.execute(select(body_profiles)
+                               .where(body_profiles.c.user_id == self.user_id)).first()
+            return dict(row._mapping) if row else None
+        return self._run(fn)
+
+    def save_weights(self, readings: list[dict], source: str) -> int:
+        """Save {date, weight_kg} readings; a date entered again replaces the earlier reading."""
+        import bmi
+        if source not in {"manual", "file", "iphone"}:
+            raise ValueError("Invalid weight source")
+        today = dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=1)  # allow UAE 'today'
+        clean = []
+        for r in readings:
+            d = r.get("date")
+            if not isinstance(d, dt.date) or isinstance(d, dt.datetime):
+                raise ValueError("Weight date must be a date")
+            if d > today:
+                raise bmi.BodyDataError("Weight dates cannot be in the future")
+            clean.append((d, round(bmi.validate_weight(r.get("weight_kg")), 2)))
+
+        def fn(conn):
+            for d, w in clean:
+                conn.execute(delete(body_weights).where(
+                    (body_weights.c.user_id == self.user_id) & (body_weights.c.date == d)))
+                conn.execute(insert(body_weights).values(user_id=self.user_id, date=d, weight_kg=w,
+                                                         source=source, created_at=_now()))
+            return len(clean)
+        return self._run(fn)
+
+    def get_weights(self) -> list[dict]:
+        def fn(conn):
+            rows = conn.execute(select(body_weights.c.date, body_weights.c.weight_kg, body_weights.c.source)
+                                .where(body_weights.c.user_id == self.user_id)
+                                .order_by(body_weights.c.date)).all()
+            return [dict(r._mapping) for r in rows]
+        return self._run(fn)
+
+    def delete_weight(self, date: dt.date) -> None:
+        def fn(conn):
+            conn.execute(delete(body_weights).where(
+                (body_weights.c.user_id == self.user_id) & (body_weights.c.date == date)))
+        self._run(fn)
+
+    def delete_body_data(self) -> None:
+        """Stop tracking: remove height, consent and every weight reading."""
+        def fn(conn):
+            conn.execute(delete(body_weights).where(body_weights.c.user_id == self.user_id))
+            conn.execute(delete(body_profiles).where(body_profiles.c.user_id == self.user_id))
+        self._run(fn)
+
     def revoke_phone_token(self) -> None:
         def fn(conn):
             conn.execute(delete(phone_upload_tokens)
@@ -441,6 +530,8 @@ class UserStore:
             conn.execute(delete(phone_upload_tokens)
                          .where(phone_upload_tokens.c.user_id == self.user_id))
             conn.execute(delete(phone_uploads).where(phone_uploads.c.user_id == self.user_id))
+            conn.execute(delete(body_weights).where(body_weights.c.user_id == self.user_id))
+            conn.execute(delete(body_profiles).where(body_profiles.c.user_id == self.user_id))
             conn.execute(delete(physician_reviews)
                          .where(physician_reviews.c.patient_user_id == self.user_id))
             conn.execute(delete(physician_shares)

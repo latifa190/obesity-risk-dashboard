@@ -220,16 +220,85 @@ def scale_strip(pc: str, who: str = "You") -> None:
                 f"{''.join(cols)}</div>{marker}</div>", unsafe_allow_html=True)
 
 
-def result_card(predicted_class: str, lead: str = "Your result", who: str = "You") -> None:
+HABITS_NOTE = "This describes your habits, not your current weight."
+
+
+def result_card(predicted_class: str, lead: str = "Your habits most resemble",
+                who: str = "Your habits", note: str | None = HABITS_NOTE) -> None:
     color = GROUP_COLOR[predicted_class]
+    note_html = (f"<div style='color:{MUTED}; font-size:0.85rem; margin:2px 0 6px 0;'>{_esc(note)}</div>"
+                 if note else "")
     st.markdown(
         f"<div style='border-left:6px solid {color}; background:{CARD_BG}; border-radius:10px; "
         f"padding:14px 16px 6px 16px; margin:4px 0 4px 0; overflow-wrap:anywhere;'>"
         f"<div style='color:{MUTED}; font-size:0.95rem;'>{_esc(lead)}</div>"
         f"<div style='color:{color}; font-size:1.6rem; font-weight:700; line-height:1.25; "
-        f"margin:2px 0 0 0;'>{_esc(group_name(predicted_class))}</div></div>",
+        f"margin:2px 0 0 0;'>{_esc(group_name(predicted_class))}</div>{note_html}</div>",
         unsafe_allow_html=True)
     scale_strip(predicted_class, who)
+
+
+# ---- Measured BMI beside the habit result (bmi.py; never a model input) ------------
+def body_status(store, profile: dict | None) -> dict:
+    """What the 'where you are now' panel can show for this user."""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+    import bmi
+    age = (profile or {}).get("age")
+    if age is None:
+        return {"state": "no_age"}
+    if not bmi.is_adult(age):
+        return {"state": "minor"}
+    bp = db_call(store.get_body_profile)
+    weights = db_call(store.get_weights) if bp else []
+    if not bp or not weights:
+        return {"state": "no_data", "tracking": bool(bp)}
+    last = weights[-1]
+    b = bmi.bmi(last["weight_kg"], bp["height_cm"])
+    key, label = bmi.category(b)
+    today = _dt.datetime.now(ZoneInfo(LOCAL_TZ)).date()
+    return {"state": "ok", "bmi": b, "key": key, "label": label, "weight": last["weight_kg"],
+            "date": last["date"], "height": bp["height_cm"], "range": bmi.healthy_weight_range(bp["height_cm"]),
+            "stale": (today - last["date"]).days > bmi.STALE_DAYS, "weights": weights, "today": today}
+
+
+def body_panel(body: dict | None, result: dict) -> None:
+    """Two cards side by side: measured BMI now, and the group the habits resemble."""
+    if not body:
+        return
+    import bmi
+    if body["state"] in ("minor", "no_age"):
+        return
+    if body["state"] == "no_data":
+        st.caption("Add your height and weight on the **Weight & BMI** page to see where you are now "
+                   "next to where your habits point. It is optional and never changes this result.")
+        return
+    pc = result["predicted_class"]
+    bcol = GROUP_COLOR[bmi.COLOR_GROUP[body["key"]]]
+    lo, hi = body["range"]
+    when = f"{body['date']:%d %b %Y}"
+    card = ("<div style='flex:1 1 230px; min-width:0; background:{bg}; border:1px solid #E4DCCD; "
+            "border-left:6px solid {c}; border-radius:10px; padding:12px 14px; overflow-wrap:anywhere;'>"
+            "<div style='color:{m}; font-size:0.85rem;'>{lab}</div>"
+            "<div style='color:{c}; font-size:1.25rem; font-weight:700; line-height:1.3;'>{val}</div>"
+            "<div style='color:{m}; font-size:0.85rem; line-height:1.4; margin-top:2px;'>{note}</div></div>")
+    left = card.format(bg=CARD_BG, c=bcol, m=MUTED, lab="Where you are now (measured)",
+                       val=_esc(f"BMI {body['bmi']:.1f} · {body['label']}"),
+                       note=_esc(f"{body['weight']:.1f} kg on {when}. Healthy range for your height: "
+                                 f"{lo:.0f}–{hi:.0f} kg."))
+    right = card.format(bg=CARD_BG, c=GROUP_COLOR[pc], m=MUTED, lab="Where your habits point (estimated)",
+                        val=_esc(group_name(pc)),
+                        note=_esc("From your questionnaire and Apple Watch answers in this assessment."))
+    st.markdown("<div style='margin:10px 0 2px 0; font-weight:700; color:" + INK + ";'>"
+                "Your weight now and where your habits point</div>"
+                f"<div style='display:flex; flex-wrap:wrap; gap:10px; margin:4px 0 8px 0;'>{left}{right}</div>",
+                unsafe_allow_html=True)
+    msg = bmi.compare(body["key"], pc)
+    show = {"good": st.success, "attention": st.warning, "neutral": st.info}[msg["tone"]]
+    show(f"**{msg['title']}.** {msg['text']}")
+    if body["stale"]:
+        st.caption(f"Your latest weigh-in is from {when}. Add a new one on the Weight & BMI page to keep "
+                   "this comparison current.")
 
 
 def summary_points(result: dict, whose: str = "your", short: bool = False) -> None:
@@ -289,12 +358,14 @@ def groups_explainer() -> None:
 
 
 def render_result(result: dict, heading: str = "Your latest assessment",
-                  detailed: bool = True) -> None:
+                  detailed: bool = True, body: dict | None = None) -> None:
     """detailed=False: the result, the scale and the key points (Home).
-    detailed=True: also why, the chance of every group, and the details."""
+    detailed=True: also why, the chance of every group, and the details.
+    body: optional measured-BMI status (body_status) shown beside the habit result."""
     st.subheader(heading)
     pc = result["predicted_class"]
     result_card(pc)
+    body_panel(body, result)
     summary_points(result, short=not detailed)
     ts = result.get("timestamp")
     if not detailed:
