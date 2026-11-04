@@ -158,5 +158,91 @@ begin
   end if;
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Optional weight upload for the BMI tracker (same phone link code).
+--   POST /rest/v1/rpc/submit_weight   JSON {"p_token": "...", "p_csv": "date,weight_kg\n2026-11-03,82.4\n..."}
+-- Accepted only after the user has switched on weight tracking in the app
+-- (a row in body_profiles = their consent). Weight never reaches the model.
+create table if not exists body_profiles (
+    user_id       varchar(255) primary key references users(user_id),
+    height_cm     double precision not null,
+    consented_at  timestamptz not null,
+    updated_at    timestamptz not null
+);
+alter table body_profiles enable row level security;
+create table if not exists body_weights (
+    id          serial primary key,
+    user_id     varchar(255) not null references users(user_id),
+    date        date not null,
+    weight_kg   double precision not null,
+    source      varchar(16) not null,
+    created_at  timestamptz not null
+);
+create index if not exists ix_body_weights_user_id on body_weights(user_id);
+alter table body_weights enable row level security;
+
+create or replace function public.submit_weight(p_token text, p_csv text)
+returns json
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user text; v_line text; v_cols text[]; v_date date; v_w double precision;
+  v_rows integer := 0; v_saved integer := 0; v_skipped integer := 0;
+begin
+  if p_token is null or length(p_token) < 20 or p_csv is null then
+    raise exception 'Invalid request' using errcode = '28000';
+  end if;
+  select user_id into v_user from phone_upload_tokens
+   where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex');
+  if v_user is null then
+    raise exception 'Unknown phone link code' using errcode = '28000';
+  end if;
+  if not exists (select 1 from body_profiles where user_id = v_user) then
+    return json_build_object('saved', 0, 'skipped', 0, 'error', 'Weight tracking is not switched on in the app');
+  end if;
+  if length(p_csv) > 20000 then
+    return json_build_object('saved', 0, 'skipped', 0, 'error', 'File too large');
+  end if;
+  foreach v_line in array regexp_split_to_array(replace(p_csv, E'\r', ''), E'\n') loop
+    v_line := btrim(v_line);
+    continue when v_line = '' or lower(v_line) like 'date,%';
+    v_rows := v_rows + 1;
+    exit when v_rows > 400;
+    begin
+      v_cols := string_to_array(v_line, ',');
+      if array_length(v_cols, 1) <> 2 or btrim(v_cols[1]) !~ '^\d{4}-\d{2}-\d{2}' then
+        raise exception 'bad row';
+      end if;
+      v_date := to_date(left(btrim(v_cols[1]), 10), 'YYYY-MM-DD');
+      v_w := btrim(v_cols[2])::double precision;
+      if v_w < 25 or v_w > 350 or v_date > current_date + 1 or v_date < current_date - 400 then
+        raise exception 'value out of range';
+      end if;
+    exception when others then
+      v_skipped := v_skipped + 1;
+      continue;
+    end;
+    delete from body_weights where user_id = v_user and date = v_date;
+    insert into body_weights (user_id, date, weight_kg, source, created_at)
+    values (v_user, v_date, round(v_w::numeric, 2)::double precision, 'iphone', now());
+    v_saved := v_saved + 1;
+  end loop;
+  return json_build_object('saved', v_saved, 'skipped', v_skipped);
+end;
+$$;
+
+revoke all on function public.submit_weight(text, text) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    execute 'revoke all on function public.submit_weight(text, text) from authenticated';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    execute 'grant execute on function public.submit_weight(text, text) to anon';
+  end if;
+end $$;
+
 -- Ask the Data API to pick up the new function straight away.
 notify pgrst, 'reload schema';
