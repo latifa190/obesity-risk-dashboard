@@ -3,6 +3,7 @@ import datetime as dt
 import pytest
 from sqlalchemy import func, select
 
+import schema
 import storage
 from assessment import run_assessment, simulate
 
@@ -33,13 +34,47 @@ def two_users(engine, example_answers, bundle):
     return stores
 
 
-def test_profile_persists_and_updates_in_place(engine, two_users):
+def test_profile_is_saved_once_and_never_overwritten(engine, two_users):
     a = storage.UserStore(engine, "google:a")     # a "new browser session"
-    assert a.get_profile()["age"] == 23
-    p = a.get_profile()
-    p["tue"] = 2
-    a.save_profile(p)
-    assert a.get_profile()["tue"] == 2 and counts(engine, "google:a")["profiles"] == 1
+    original = a.get_profile()
+    assert original["age"] == 23 and a.profile_is_locked()
+    changed = {k: original[k] for k in storage.PROFILE_COLUMNS}
+    changed["tue"] = 2
+    with pytest.raises(storage.ProfileLockedError):
+        a.save_profile(changed)
+    assert a.get_profile() == original and counts(engine, "google:a")["profiles"] == 1
+    assert storage.UserStore(engine, "google:b").get_profile()["user_id"] == "google:b"   # other user untouched
+
+
+def test_database_refuses_updates_even_if_the_app_is_bypassed(engine, two_users):
+    from sqlalchemy.exc import SQLAlchemyError
+    with pytest.raises(SQLAlchemyError, match="already saved"):
+        with engine.begin() as c:
+            c.execute(storage.profiles.update().where(storage.profiles.c.user_id == "google:a").values(tue=2))
+    a = storage.UserStore(engine, "google:a")
+    a.delete_account()                             # deleting is still allowed (start again)
+    assert a.get_profile() is None
+
+
+def test_double_submit_keeps_the_first_answers(engine, example_answers):
+    s = storage.UserStore(engine, "google:c"); s.ensure_user()
+    prof = {k: v for k, v in example_answers.items() if k != "faf"}
+    s.save_profile({**prof, "usual_activity_level": 1})
+    for _ in range(3):
+        with pytest.raises(storage.ProfileLockedError):
+            s.save_profile({**prof, "usual_activity_level": 3})
+    assert s.get_profile()["usual_activity_level"] == 1 and counts(engine, "google:c")["profiles"] == 1
+
+
+def test_questionnaire_age_must_be_adult_range(engine, example_answers):
+    s = storage.UserStore(engine, "google:d"); s.ensure_user()
+    prof = {k: v for k, v in example_answers.items() if k != "faf"}
+    for bad in (17, 19, 62):
+        with pytest.raises(schema.SchemaError):
+            s.save_profile({**prof, "age": bad, "usual_activity_level": 1})
+    assert s.get_profile() is None
+    s.save_profile({**prof, "age": 20, "usual_activity_level": 1})
+    assert s.get_profile()["age"] == 20
 
 
 def test_users_cannot_see_each_other(two_users):

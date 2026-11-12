@@ -1,0 +1,21 @@
+E1.1 all       n≈311  acc7=0.815  macroF1_7=0.796  band_acc=0.841
+E1.1 synthetic n≈243  acc7=0.888  macroF1_7=0.756  band_acc=0.916
+E1.1 real      n≈68  acc7=0.553  macroF1_7=0.330  band_acc=0.570
+RF v1.2, 7-class, train=all                acc=0.550  macro_f1=0.463  bacc=0.479  qwk=0.412  log_loss=1.117  brier=0.618  ece=0.178  auc_bmi25=0.751  acc7=0.528  macro_f1_7=0.404  [54s, train≈1989]
+RF v1.2, 7-class, train=all, adult test    acc=0.562  macro_f1=0.489  bacc=0.511  qwk=0.430  log_loss=1.078  brier=0.597  ece=0.160  auc_bmi25=0.752  acc7=0.531  macro_f1_7=0.462  [51s, train≈1989]
+RF v1.2, 7-class, train=decon              acc=0.503  macro_f1=0.361  bacc=0.361  qwk=0.312  log_loss=1.221  brier=0.674  ece=0.180  auc_bmi25=0.714  acc7=0.475  macro_f1_7=0.216  [45s, train≈1402]
+RF v1.2, 7-class, train=decon, adult test  acc=0.497  macro_f1=0.389  bacc=0.392  qwk=0.324  log_loss=1.197  brier=0.666  ece=0.177  auc_bmi25=0.720  acc7=0.457  macro_f1_7=0.234  [45s, train≈1402]
+RF v1.2, 4-band, train=real                acc=0.589  macro_f1=0.253  bacc=0.283  qwk=0.139  log_loss=1.050  brier=0.568  ece=0.036  auc_bmi25=0.703  [40s, train≈391]
+RF v1.2, 4-band, train=decon               acc=0.505  macro_f1=0.358  bacc=0.358  qwk=0.322  log_loss=1.237  brier=0.677  ece=0.201  auc_bmi25=0.716  [47s, train≈1402]
+majority class (prior)                     acc=0.577  macro_f1=0.183  bacc=0.250  qwk=0.000  log_loss=1.098  brier=0.594  ece=0.000  auc_bmi25=0.495  [0s, train≈391]
+demographics only, LR, train=real          acc=0.247  macro_f1=0.236  bacc=0.377  qwk=0.257  log_loss=1.315  brier=0.733  ece=0.144  auc_bmi25=0.713  [0s, train≈391]
+demographics only, RF, 7-class, decon      acc=0.467  macro_f1=0.340  bacc=0.345  qwk=0.238  log_loss=1.276  brier=0.675  ece=0.060  auc_bmi25=0.671  acc7=0.468  macro_f1_7=0.319  [44s, train≈1402]
+  all minus decon: macro_f1 diff=+0.104  corrected p=0.000
+  all minus decon: log_loss diff=-0.104  corrected p=0.002
+  decon minus demog_rf_decon: macro_f1 diff=+0.021  corrected p=0.528
+  decon minus demog_rf_decon: log_loss diff=-0.055  corrected p=0.597
+  real_band minus demog_lr: macro_f1 diff=+0.017  corrected p=0.599
+  real_band minus demog_lr: log_loss diff=-0.265  corrected p=0.000
+  real_band minus majority: macro_f1 diff=+0.068  corrected p=0.003
+  real_band minus majority: log_loss diff=-0.048  corrected p=0.001
+calibration fallbacks: 3

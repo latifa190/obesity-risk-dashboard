@@ -18,16 +18,17 @@ from ui import GROUP_COLOR, GREY, INK, LOCAL_TZ, MUTED, db_call, stat_card
 store = auth.get_store()
 today = dt.datetime.now(ZoneInfo(LOCAL_TZ)).date()
 st.title("Weight & BMI")
-st.write("Your assessment estimates which weight group your **habits** resemble. This page shows "
-         "where your **body** is now, measured from your height and weight, and how it changes over "
-         "time. Seeing both tells you whether your habits are moving you in the right direction.")
-with st.expander("Why is BMI shown separately from your result?"):
+st.write("This page shows where your **body** is now, measured from your height and weight, and how "
+         "your weight changes over time. Your assessment is different: it estimates how common BMI ≥ 25 "
+         "is among survey participants with a profile like yours. The two are kept on separate pages so "
+         "a group estimate is never mistaken for your own measurement.")
+with st.expander("Why is BMI shown separately from your assessment?"):
     st.markdown(
-        "- **Your result comes from your habits only.** The model was never given height or weight. "
-        "If it were, it would simply recalculate BMI and your habits would stop mattering.\n"
-        "- **Your body takes time to catch up with new habits.** Someone who has just started eating "
-        "well and exercising can have habits like a healthy-weight person while their weight is still "
-        "above that range. This page makes that visible.\n"
+        "- **Your assessment never uses your height or weight.** It is based on your age, gender, family "
+        "history and activity. Measured BMI is a fact about you; the assessment is an estimate about "
+        "people like you.\n"
+        "- **Your body takes time to catch up with new habits.** If you have just become more active, your "
+        "weight may change slowly. The trend below shows that honestly, only when the change is clear.\n"
         "- **BMI is a simple, standard measure, with limits.** It does not tell muscle from fat, so "
         "if you are building muscle your weight may change slowly even while your health improves. "
         "It is not a diagnosis.\n"

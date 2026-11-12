@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 import auth
-from ui import chance_of_obesity, db_call, group_name, local_time, trend_chart
+from ui import chance_of_obesity, clarity_text, comparable_history, db_call, local_time, result_text, trend_chart
 
 store = auth.get_store()
 st.title("Your history")
@@ -17,28 +17,39 @@ def source(h):
 
 
 rows = [{"When": pd.Timestamp(h["timestamp"]),
-         "Result": group_name(h["predicted_class"]),
+         "Result": result_text(h),
          "Chance": chance_of_obesity(h["probabilities"]),
-         "How clear": h["confidence_label"],
+         "How clear": clarity_text(h),
          "Activity from": source(h),
          "Model": h["model_version"]} for h in hist]
 df = pd.DataFrame(rows)
 
-st.markdown("#### Chance of obesity over time")
-if df["When"].dt.date.nunique() > 1:
-    st.caption("The model's chance that your answers belong to any of the three obesity levels. "
-               "Lower is better.")
-    trend_chart(df)
+st.markdown("#### Your estimate over time")
+same, is_binary = comparable_history(hist)
+cdf = pd.DataFrame([{"When": pd.Timestamp(h["timestamp"]), "Result": result_text(h),
+                     "Chance": chance_of_obesity(h["probabilities"])} for h in same])
+if cdf["When"].dt.date.nunique() > 1:
+    if is_binary:
+        trend_chart(cdf, y_title="Estimated share with BMI ≥ 25", tip_title="Estimate")
+        st.caption("The estimate only changes when your activity answer changes (or on a birthday), so a flat "
+                   "line is normal. Your measured weight trend is on the Weight & BMI page.")
+    else:
+        trend_chart(cdf)
+    if len(same) < len(hist):
+        st.caption("Results from earlier model versions are listed below but left off the chart: different "
+                   "models can give the same person different estimates, so they are not joined in one line.")
 else:
-    st.caption("This chart appears once you have saved results on at least two different days.")
+    st.caption("This chart appears once you have results from the current model on at least two different days. "
+               "Results from earlier model versions are listed below but are not charted together.")
 
 st.markdown("#### All your saved results")
-st.caption("Newest first. \"Clarity\" is how clearly your answers matched one group.")
+st.caption("Newest first. \"Clarity\" applies to older seven-group results only (how clearly the answers matched one group).")
 table = pd.DataFrame([{
     "Date": local_time(h["timestamp"], "%d %b %Y, %H:%M").replace(" (UAE time)", ""),
-    "Result": group_name(h["predicted_class"]),
-    "Obesity chance": f"{chance_of_obesity(h['probabilities']):.0%}",
-    "Clarity": h["confidence_label"],
+    "Result": result_text(h),
+    "Model estimate": (f"{chance_of_obesity(h['probabilities']):.0%} with BMI ≥ 25" if "BMI_25_plus" in h["probabilities"]
+                       else f"{chance_of_obesity(h['probabilities']):.0%} chance of obesity (older model)"),
+    "Clarity": clarity_text(h),
     "Activity from": source(h)} for h in sorted(hist, key=lambda h: h["timestamp"], reverse=True)])
 st.table(table.set_index("Date"))
 st.caption("Times are UAE time.")

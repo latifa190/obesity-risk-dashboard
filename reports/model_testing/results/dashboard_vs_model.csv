@@ -1,0 +1,17 @@
+SYNTHETIC,profile,exceptions,displayed_headline,expected_headline,saved_probability,model_probability,displayed_range,expected_range,explanation_matches,guidance_shown
+True,"Student, active, no family history",0,About 1 in 10,About 1 in 10,0.13735380832529787,0.13735380832529787,likely range 1 to 2 in 10,likely range 1 to 2 in 10,True,True
+True,"Student, inactive, high screen time, family history",0,About 4 in 10,About 4 in 10,0.3695489078199788,0.3695489078199788,likely range 3 to 5 in 10,likely range 3 to 5 in 10,True,True
+True,"Young man, gym 4-5 days, high-calorie diet",0,About 3 in 10,About 3 in 10,0.27020169655237203,0.27020169655237203,likely range 2 to 4 in 10,likely range 2 to 4 in 10,True,True
+True,"Young man, inactive, family history",0,About 6 in 10,About 6 in 10,0.6251748926111573,0.6251748926111573,likely range 5 to 7 in 10,likely range 5 to 7 in 10,True,True
+True,"Office worker woman 30s, walks to work",0,About 6 in 10,About 6 in 10,0.5578813177841876,0.5578813177841876,likely range 4 to 7 in 10,likely range 4 to 7 in 10,True,True
+True,"Office worker man 30s, car, no exercise",0,About 8 in 10,About 8 in 10,0.8206811066438654,0.8206811066438654,likely range 7 to 9 in 10,likely range 7 to 9 in 10,True,True
+True,"Man 40s, started exercising, still heavy",0,About 9 in 10,About 9 in 10,0.8680619350704971,0.8680619350704971,likely range 7 to 9 in 10,likely range 7 to 9 in 10,True,True
+True,"Woman 40s, inactive, family history",0,About 9 in 10,About 9 in 10,0.8566156474712912,0.8566156474712912,likely range 7 to 9 in 10,likely range 7 to 9 in 10,True,True
+True,"Woman 55, active, no family history",0,About 8 in 10,About 8 in 10,0.831249006995561,0.831249006995561,likely range 6 in 10 or more,likely range 6 in 10 or more,True,True
+True,"Man 55, inactive, family history",0,More than 9 in 10,More than 9 in 10,0.968896067668569,0.968896067668569,likely range 9 in 10 or more,likely range 9 in 10 or more,True,True
+True,"Man 61 (upper age limit), some exercise",0,About 9 in 10,About 9 in 10,0.9394126816444409,0.9394126816444409,likely range 8 in 10 or more,likely range 8 in 10 or more,True,True
+True,"Woman 20 (lower age limit), underweight",0,About 2 in 10,About 2 in 10,0.19894702223215094,0.19894702223215094,likely range 1 to 3 in 10,likely range 1 to 3 in 10,True,True
+True,Healthy habits but obese (conflicting),0,About 6 in 10,About 6 in 10,0.5914191112029021,0.5914191112029021,likely range 5 to 7 in 10,likely range 5 to 7 in 10,True,True
+True,Poor habits but healthy weight (conflicting),0,About 3 in 10,About 3 in 10,0.25160520524691854,0.25160520524691854,likely range 2 to 4 in 10,likely range 2 to 4 in 10,True,True
+True,"Muscular man, high BMI, very active",0,About 4 in 10,About 4 in 10,0.3566714037718241,0.3566714037718241,likely range 3 to 5 in 10,likely range 3 to 5 in 10,True,True
+True,Borderline BMI 24.9 woman,0,About 4 in 10,About 4 in 10,0.43238411276586575,0.43238411276586575,likely range 3 to 6 in 10,likely range 3 to 6 in 10,True,True

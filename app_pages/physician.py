@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 import auth
-from ui import (chance_of_obesity, db_call, group_name, groups_explainer, local_time, prob_chart,
+from ui import (BASE_RATE_BMI25, in_ten, chance_of_obesity, comparable_history, estimate_range, range_text, result_text, db_call, group_name, groups_explainer, local_time, prob_chart,
                 render_factors, result_card, summary_points, trend_chart)
 
 if not auth.is_physician():
@@ -16,10 +16,9 @@ if not auth.is_physician():
     st.stop()
 
 pstore = auth.get_physician_store()
-st.title("🩺 My patients")
-st.caption("Estimates from a screening model trained on survey data (macro-F1 0.80 on the "
-           "held-out test set, 0.45 on real, non-synthetic participants). Not a diagnosis; use "
-           "alongside clinical judgement.")
+st.title("My patients")
+st.caption("Research survey associations, not validated clinical predictions. Estimates come from a model trained "
+           "on 334 adult survey respondents in Mexico, Peru and Colombia; it has not been tested on UAE residents.")
 
 patients = db_call(pstore.list_patients)
 if not patients:
@@ -45,21 +44,37 @@ if not hist:
 latest = hist[-1]
 pc = latest["predicted_class"]
 probs = latest["probabilities"]
-result_card(pc, lead="The patient's habits most resemble", who="Patient's habits",
-            note="This describes the patient's habits, not their current weight.")
-summary_points(latest, whose="the patient's")
+if "BMI_25_plus" in probs:
+    p = probs["BMI_25_plus"]
+    rng = range_text(estimate_range(latest))
+    st.metric("Survey adults with a similar profile who have BMI ≥ 25", f"{in_ten(p)[0].upper() + in_ten(p)[1:]} ({p:.0%})")
+    st.caption(f"{rng[0].upper() + rng[1:] + '. ' if rng else ''}Survey average: about "
+               f"{round(BASE_RATE_BMI25 * 10)} in 10. Based on age, gender, family history and any regular exercise. "
+               "Not measured BMI, not a future risk estimate, and not a diagnosis.")
+else:
+    st.warning("This is the patient's most recent result, from an earlier seven-group model that is no longer used "
+               "because it was not reliable for real people. A current estimate appears once the patient updates "
+               "their assessment.")
+    result_card(pc, lead="The patient's habits most resemble", who="Patient's habits",
+                note="This describes the patient's habits, not their current weight.")
+    summary_points(latest, whose="the patient's")
 st.caption(f"Saved {local_time(latest['timestamp'])} · model version {latest['model_version']}")
 render_factors(latest.get("top_factors") or [], pc, whose="the patient's")
-st.markdown("#### How likely each group is")
+st.markdown("#### Estimated proportions in the research data" if "BMI_25_plus" in probs else "#### How likely each group is")
 prob_chart(probs, highlight=pc)
-groups_explainer()
+if "BMI_25_plus" not in probs:
+    groups_explainer()
 
-if len({pd.Timestamp(h["timestamp"]).date() for h in hist}) > 1:
+same, is_binary = comparable_history(hist)
+if len({pd.Timestamp(h["timestamp"]).date() for h in same}) > 1:
     df = pd.DataFrame([{"When": pd.Timestamp(h["timestamp"]),
                         "Chance": chance_of_obesity(h["probabilities"]),
-                        "Result": group_name(h["predicted_class"])} for h in hist])
-    st.markdown("#### Chance of obesity over time")
-    trend_chart(df)
+                        "Result": result_text(h)} for h in same])
+    st.markdown("#### Estimate over time (current model version only)")
+    if is_binary:
+        trend_chart(df, y_title="Estimated share with BMI ≥ 25", tip_title="Estimate")
+    else:
+        trend_chart(df)
 
 st.divider()
 st.subheader("Review the latest assessment")

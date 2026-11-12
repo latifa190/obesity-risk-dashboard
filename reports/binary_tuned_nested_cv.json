@@ -1,0 +1,258 @@
+{
+  "warning": "UNVERIFIED provenance: first 498 rows assumed candidate original block (all answers whole numbers; synthetic fractional rows start at row 499); research prototype only, not clinically validated",
+  "sample_size": 334,
+  "class_counts": {
+    "0": 197,
+    "1": 137
+  },
+  "base_rate": 0.4101796407185629,
+  "features": [
+    "Age",
+    "Gender",
+    "family_history_with_overweight",
+    "FAF"
+  ],
+  "feature_selection": "Four pre-specified features; NOT CV-selected",
+  "activity_coding": {
+    "coding": "any regular exercise (answers 1-3) vs none (answer 0)",
+    "status": "exploratory: chosen after inspecting the pattern below; needs confirmation on new data",
+    "observed_bmi25_rate_by_answer": {
+      "0": 0.512396694214876,
+      "1": 0.3541666666666667,
+      "2": 0.3424657534246575,
+      "3": 0.36363636363636365
+    }
+  },
+  "four_level_activity_outer_fold_metrics": {
+    "roc_auc": {
+      "mean": 0.7089549925383258,
+      "sd": 0.056850875391334384
+    },
+    "brier_score": {
+      "mean": 0.21023423603456137,
+      "sd": 0.018520150981786682
+    },
+    "log_loss": {
+      "mean": 0.6096250489782991,
+      "sd": 0.044864435057281236
+    },
+    "accuracy": {
+      "mean": 0.6620171867933061,
+      "sd": 0.0473754337263493
+    },
+    "balanced_accuracy": {
+      "mean": 0.6285302197802198,
+      "sd": 0.051335245892917485
+    },
+    "macro_f1": {
+      "mean": 0.6265689085234752,
+      "sd": 0.05653560645003385
+    }
+  },
+  "validation": "Nested repeated stratified CV: outer 5 folds x 10 repeats; inner 5-fold GridSearchCV on neg_log_loss; untuned and demographics-only models on the same folds",
+  "tuning_grid": {
+    "classifier__C": [
+      0.01,
+      0.03,
+      0.1,
+      0.3,
+      1.0,
+      3.0
+    ]
+  },
+  "class_weight": null,
+  "outer_fold_metrics": {
+    "roc_auc": {
+      "mean": 0.7177688237688238,
+      "sd": 0.05764681807536423
+    },
+    "brier_score": {
+      "mean": 0.20856219469561085,
+      "sd": 0.01694442898287298
+    },
+    "log_loss": {
+      "mean": 0.6051967927889681,
+      "sd": 0.03952153119422711
+    },
+    "accuracy": {
+      "mean": 0.6626142017186792,
+      "sd": 0.047682919014044145
+    },
+    "balanced_accuracy": {
+      "mean": 0.6266322751322752,
+      "sd": 0.05083359256396401
+    },
+    "macro_f1": {
+      "mean": 0.623688046954474,
+      "sd": 0.05616715065024718
+    }
+  },
+  "untuned_outer_fold_metrics": {
+    "roc_auc": {
+      "mean": 0.7165639668973003,
+      "sd": 0.05853675372097061
+    },
+    "brier_score": {
+      "mean": 0.20847645747524368,
+      "sd": 0.018855485277055724
+    },
+    "log_loss": {
+      "mean": 0.6048030540316351,
+      "sd": 0.04496216666324215
+    },
+    "accuracy": {
+      "mean": 0.665291723202171,
+      "sd": 0.0506440559467279
+    },
+    "balanced_accuracy": {
+      "mean": 0.632417378917379,
+      "sd": 0.05429883236441871
+    },
+    "macro_f1": {
+      "mean": 0.6308027065387359,
+      "sd": 0.05931550700484681
+    }
+  },
+  "demographics_only_outer_fold_metrics": {
+    "roc_auc": {
+      "mean": 0.7157227648894314,
+      "sd": 0.05408594229470956
+    },
+    "brier_score": {
+      "mean": 0.21026633296346744,
+      "sd": 0.0183702900571893
+    },
+    "log_loss": {
+      "mean": 0.6109851922629924,
+      "sd": 0.045280885845278444
+    },
+    "accuracy": {
+      "mean": 0.6709769335142469,
+      "sd": 0.04515993030263732
+    },
+    "balanced_accuracy": {
+      "mean": 0.6329221611721612,
+      "sd": 0.047714498981294186
+    },
+    "macro_f1": {
+      "mean": 0.6301362771417647,
+      "sd": 0.05361621347887157
+    }
+  },
+  "paired_comparisons": {
+    "tuned_minus_untuned_roc_auc": {
+      "mean_difference": 0.0012048568715235387,
+      "corrected_p": 0.6100973876567388
+    },
+    "tuned_minus_untuned_brier_score": {
+      "mean_difference": 8.573722036714582e-05,
+      "corrected_p": 0.952674105604727
+    },
+    "tuned_minus_untuned_log_loss": {
+      "mean_difference": 0.0003937387573329554,
+      "corrected_p": 0.9164898182111779
+    },
+    "tuned_minus_demographics_only_roc_auc": {
+      "mean_difference": 0.002046058879392201,
+      "corrected_p": 0.8947091354952668
+    },
+    "tuned_minus_demographics_only_brier_score": {
+      "mean_difference": -0.0017041382678566236,
+      "corrected_p": 0.6682293341996256
+    },
+    "tuned_minus_demographics_only_log_loss": {
+      "mean_difference": -0.005788399474024402,
+      "corrected_p": 0.5302804934445833
+    },
+    "tuned_minus_four_level_activity_roc_auc": {
+      "mean_difference": 0.008813831230497891,
+      "corrected_p": 0.3168870256698891
+    },
+    "tuned_minus_four_level_activity_brier_score": {
+      "mean_difference": -0.0016720413389505284,
+      "corrected_p": 0.45711891973606145
+    },
+    "tuned_minus_four_level_activity_log_loss": {
+      "mean_difference": -0.004428256189330995,
+      "corrected_p": 0.43785841750466065
+    }
+  },
+  "pooled_roc_auc": {
+    "mean": 0.7121123420652858,
+    "bootstrap_95ci": [
+      0.6552570658114442,
+      0.7678495588181452
+    ]
+  },
+  "calibration": {
+    "slope_mean": 0.9929911546483827,
+    "mean_predicted_minus_observed": -0.0006212448839183815,
+    "bins": [
+      {
+        "range": "0.00-0.20",
+        "n": 30,
+        "mean_predicted": 0.16206255840254843,
+        "observed": 0.1
+      },
+      {
+        "range": "0.20-0.35",
+        "n": 107,
+        "mean_predicted": 0.26821760936004574,
+        "observed": 0.29906542056074764
+      },
+      {
+        "range": "0.35-0.50",
+        "n": 106,
+        "mean_predicted": 0.4178157063334677,
+        "observed": 0.4056603773584906
+      },
+      {
+        "range": "0.50-0.65",
+        "n": 50,
+        "mean_predicted": 0.556576001141737,
+        "observed": 0.5
+      },
+      {
+        "range": "0.65-1.00",
+        "n": 41,
+        "mean_predicted": 0.7588799591886707,
+        "observed": 0.8292682926829268
+      }
+    ]
+  },
+  "aggregate_out_of_fold_confusion_matrix": {
+    "labels": [
+      "BMI_below_25",
+      "BMI_25_plus"
+    ],
+    "matrix": [
+      [
+        1628,
+        342
+      ],
+      [
+        785,
+        585
+      ]
+    ],
+    "threshold": 0.5,
+    "note": "Counts aggregate across outer folds and 10 repeats; each person appears once per repeat. At a 0.5 threshold the model misses most people with BMI >= 25, so the app shows the probability, not a yes/no label."
+  },
+  "final_best_params": {
+    "classifier__C": 0.3
+  },
+  "final_inner_cv_best_log_loss": 0.606517615057075,
+  "final_mean_predicted_on_training": 0.41018647259872987,
+  "outer_selected_C_frequencies": {
+    "0.1": 10,
+    "0.3": 37,
+    "1.0": 3
+  },
+  "limitations": [
+    "Provenance of first 498 records not formally verified",
+    "No independent external or UAE test dataset",
+    "Only four pre-specified predictors; accuracy comes mostly from age, gender and family history",
+    "Associations from a cross-sectional survey; activity effects are not causal",
+    "Not clinically validated risk"
+  ]
+}

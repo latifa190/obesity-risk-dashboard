@@ -30,6 +30,12 @@ def missing_profile_fields(profile: dict | None) -> list[str]:
 def run_assessment(bundle: dict, answers: dict, activity_source: str,
                    activity_days_used: int) -> dict:
     """Stages 5–7. Returns the record that Stage 8 saves (but does not save it)."""
+    bools = [f for f in schema.FEATURE_ORDER if isinstance(answers.get(f), bool)]
+    if bools:   # True/False would silently become 1/0
+        raise ValueError(f"Answers must be numbers, not True/False: {', '.join(bools)}")
+    if isinstance(answers.get("age"), bool) or not isinstance(answers.get("age"), (int, float)) \
+            or not 20 <= answers["age"] <= 61:
+        raise ValueError("This research model supports ages 20–61. Older assessments remain available in History.")
     vector = schema.encode_features(answers)                      # Stage 5
     pred = predict(bundle, vector)                                # Stage 6
     factors = explain_prediction(bundle, vector, pred["predicted_class"])  # Stage 7

@@ -83,16 +83,6 @@ def category(b: float) -> tuple[str, str]:
     return CATEGORIES[-1][1], CATEGORIES[-1][2]
 
 
-def band(key: str) -> str:
-    """Coarse band used to compare body status with habits: under/healthy/over/obese."""
-    return "obese" if key.startswith("obese") else key
-
-
-def habit_band(predicted_class: str) -> str:
-    return {"Insufficient_Weight": "under", "Normal_Weight": "healthy",
-            "Overweight_Level_I": "over", "Overweight_Level_II": "over"}.get(predicted_class, "obese")
-
-
 def healthy_weight_range(height_cm: float) -> tuple[float, float]:
     h = validate_height(height_cm) / 100
     return HEALTHY_BMI[0] * h * h, (HEALTHY_BMI[1] - 0.1) * h * h
@@ -163,53 +153,6 @@ def trend_sentence(t: dict, current_key: str) -> tuple[str, str]:
     if current_key == "healthy":
         return "neutral", sentence + " You are still in the healthy range for your height."
     return "attention", sentence + " That is a move away from a healthier weight for your height."
-
-
-# ---- body status vs habits -----------------------------------------------------
-def compare(body_key: str, predicted_class: str) -> dict:
-    """Message for the 'where you are now' vs 'where your habits point' panel.
-
-    The habit estimate can be wrong, so messages describe what the answers
-    resemble and never claim the habits caused the body status.
-    """
-    b, h = band(body_key), habit_band(predicted_class)
-    if b == "healthy" and h == "healthy":
-        return {"tone": "good", "case": "aligned_healthy", "title": "On track",
-                "text": "Your weight is in the healthy range for your height, and your habits resemble those of "
-                        "people at a healthy weight."}
-    if b == "healthy" and h in ("over", "obese"):
-        return {"tone": "attention", "case": "early_warning", "title": "Worth watching",
-                "text": "Your weight is healthy now, but your answers resemble those of people who weigh more. "
-                        "The what-if panel below shows which habits make the most difference for you."}
-    if b in ("over", "obese") and h == "healthy":
-        return {"tone": "good", "case": "catching_up", "title": "Heading in the right direction",
-                "text": "Your habits now resemble those of people at a healthy weight, but your weight is still "
-                        "above the healthy range. Bodies take time to catch up with new habits, so keep going "
-                        "and watch your trend on the Weight & BMI page."}
-    if b in ("over", "obese") and h in ("over", "obese"):
-        if b == "obese" and h == "over":
-            return {"tone": "neutral", "case": "improving", "title": "Some progress in your habits",
-                    "text": "Your habits resemble a lower weight group than your current weight, but not yet a "
-                            "healthy weight. The what-if panel below shows which changes matter most for you."}
-        return {"tone": "attention", "case": "aligned_risk", "title": "Your weight and habits both point higher",
-                "text": "Both your current weight and your habits are above the healthy range. The what-if "
-                        "panel below shows which changes matter most for you."}
-    if b == "under" and h == "healthy":
-        return {"tone": "good", "case": "catching_up", "title": "Heading in the right direction",
-                "text": "Your weight is below the healthy range, but your habits resemble those of people at a "
-                        "healthy weight. Keep watching your trend."}
-    if b == "healthy" and h == "under":
-        return {"tone": "attention", "case": "early_warning", "title": "Worth watching",
-                "text": "Your weight is healthy now, but your answers resemble those of people who weigh less "
-                        "than is healthy."}
-    if b == "under" and h == "under":
-        return {"tone": "attention", "case": "aligned_risk", "title": "Below a healthy weight",
-                "text": "Both your weight and your habits point below the healthy range. Being underweight "
-                        "can also affect health; consider talking to a doctor."}
-    return {"tone": "neutral", "case": "mixed", "title": "Your weight and habits point different ways",
-            "text": "Your current weight and the group your habits resemble are on different sides of the "
-                    "healthy range. The habit estimate is approximate, so treat this as a prompt to look "
-                    "more closely rather than a conclusion."}
 
 
 # ---- weight file import --------------------------------------------------------

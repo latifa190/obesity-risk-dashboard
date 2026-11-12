@@ -35,5 +35,8 @@ else:
     stat_card("People in this group who have obesity", f"{pct:.1f}%",
               f"About {round(pct / 10)} in every 10 {group}." if pct >= 10
               else f"About {round(pct)} in every 100 {group}.")
-    st.caption(f"Obesity here means a BMI of 30 or more. Source: {hit.get('source') or 'not given'} "
+    st.caption("These national figures count obesity (BMI of 30 or more). Your assessment uses a lower "
+               "threshold (BMI of 25 or more, which also includes overweight), so the two numbers are not "
+               "directly comparable.")
+    st.caption(f"Source: {hit.get('source') or 'not given'} "
                f"({hit.get('year') or 'no date'}).")

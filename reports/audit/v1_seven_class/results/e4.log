@@ -1,0 +1,78 @@
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+  tab = tab[tab.sum(1) >= 5]
+  share = (tab[1] / tab.sum(1)).round(2).to_dict()
+E4.1 association with BMI>=25 in real rows (n=489, 36% above):
+  age             V=0.35 p=5.0e-13 holm=0.000  {'<20': 0.24, '20-22': 0.26, '23-26': 0.37, '27+': 0.7}
+  family_history  V=0.20 p=7.5e-06 holm=0.000  {'0.0': 0.23, '1.0': 0.44}
+  tue             V=0.15 p=3.1e-03 holm=0.037  {'0.0': 0.41, '1.0': 0.26, '2.0': 0.41}
+  mtrans          V=0.18 p=3.2e-03 holm=0.037  {'0.0': 0.52, '1.0': 0.45, '2.0': 0.43, '3.0': 0.31, '4.0': 0.31}
+  ncp             V=0.15 p=4.5e-03 holm=0.045  {'1.0': 0.47, '3.0': 0.34, '4.0': 0.2}
+  calc            V=0.15 p=5.0e-03 holm=0.045  {'0.0': 0.33, '1.0': 0.34, '2.0': 0.58}
+  ch2o            V=0.14 p=1.1e-02 holm=0.085  {'1.0': 0.32, '2.0': 0.33, '3.0': 0.49}
+  faf             V=0.15 p=1.3e-02 holm=0.092  {'0.0': 0.45, '1.0': 0.34, '2.0': 0.27, '3.0': 0.31}
+  smoke           V=0.11 p=2.0e-02 holm=0.117  {'0.0': 0.34, '1.0': 0.56}
+  caec            V=0.14 p=2.7e-02 holm=0.135  {'0.0': 0.24, '1.0': 0.41, '2.0': 0.28, '3.0': 0.3}
+  gender          V=0.08 p=6.2e-02 holm=0.247  {'0.0': 0.31, '1.0': 0.39}
+  fcvc            V=0.07 p=3.0e-01 holm=0.892  {'1.0': 0.34, '2.0': 0.39, '3.0': 0.32}
+  favc            V=0.04 p=3.2e-01 holm=0.892  {'0.0': 0.39, '1.0': 0.34}
+  scc             V=0.00 p=9.8e-01 holm=0.983  {'0.0': 0.36, '1.0': 0.35}
+E4.2 LR test habits beyond demographics: chi2=38.3, df=18, p=3.49e-03
+   + eating                       chi2=20.8 df=7 p=4.10e-03
+   + activity/screen/transport    chi2=7.6 df=6 p=2.69e-01
+   + smoke/scc/alcohol            chi2=5.8 df=5 p=3.21e-01
+E4.3 binary BMI>=25, real test folds:
+  baseline: prevalence only                        AUC=0.495 Brier=0.229 logloss=0.651 ECE=0.000 mean p=0.36 (real 0.36)
+  demographics LR                                  AUC=0.710 Brier=0.200 logloss=0.587 ECE=0.031 mean p=0.36 (real 0.36)
+  all 14 LR C=1                                    AUC=0.706 Brier=0.202 logloss=0.596 ECE=0.054 mean p=0.36 (real 0.36)
+  all 14 LR C=0.1                                  AUC=0.714 Brier=0.198 logloss=0.583 ECE=0.038 mean p=0.36 (real 0.36)
+  all 14 LR C=0.03                                 AUC=0.717 Brier=0.197 logloss=0.580 ECE=0.042 mean p=0.36 (real 0.36)
+  all 14 L1-LR C=0.1                               AUC=0.704 Brier=0.202 logloss=0.592 ECE=0.044 mean p=0.38 (real 0.36)
+  RF (leaf 5) real                                 AUC=0.712 Brier=0.197 logloss=0.580 ECE=0.036 mean p=0.35 (real 0.36)
+  HGB real                                         AUC=0.710 Brier=0.213 logloss=0.614 ECE=0.033 mean p=0.47 (real 0.36)
+  demographics LR, decon+reweight                  AUC=0.693 Brier=0.213 logloss=0.643 ECE=0.090 mean p=0.34 (real 0.36)
+  all 14 LR C=0.1, decon                           AUC=0.682 Brier=0.261 logloss=0.791 ECE=0.171 mean p=0.49 (real 0.36)
+  all 14 LR C=0.1, decon+reweight                  AUC=0.664 Brier=0.244 logloss=0.782 ECE=0.167 mean p=0.28 (real 0.36)
+  RF v1.2 settings, decon                          AUC=0.719 Brier=0.217 logloss=0.647 ECE=0.074 mean p=0.45 (real 0.36)
+  RF v1.2 settings, decon+reweight                 AUC=0.726 Brier=0.209 logloss=0.618 ECE=0.052 mean p=0.44 (real 0.36)
+  RF v1.2 settings, contaminated (as project)      AUC=0.754 Brier=0.203 logloss=0.604 ECE=0.051 mean p=0.46 (real 0.36)
+  all 14 LR C=0.1 minus demographics LR: auc +0.001 (corrected p=0.954)
+  all 14 LR C=0.1 minus demographics LR: brier -0.002 (corrected p=0.796)
+  all 14 LR C=0.03 minus demographics LR: auc +0.004 (corrected p=0.855)
+  all 14 LR C=0.03 minus demographics LR: brier -0.002 (corrected p=0.664)
+  all 14 L1-LR C=0.1 minus demographics LR: auc -0.007 (corrected p=0.710)
+  all 14 L1-LR C=0.1 minus demographics LR: brier +0.002 (corrected p=0.584)
+  RF v1.2 settings, decon+reweight minus demographics LR: auc +0.013 (corrected p=0.606)
+  RF v1.2 settings, decon+reweight minus demographics LR: brier +0.010 (corrected p=0.335)
+  all 14 LR C=0.1, decon+reweight minus demographics LR, decon+reweight: auc -0.030 (corrected p=0.177)
+  all 14 LR C=0.1, decon+reweight minus demographics LR, decon+reweight: brier +0.031 (corrected p=0.032)
+  HGB real minus demographics LR: auc -0.001 (corrected p=0.978)
+  HGB real minus demographics LR: brier +0.013 (corrected p=0.081)
+  demographics LR minus baseline: prevalence only: auc +0.214 (corrected p=0.000)
+  demographics LR minus baseline: prevalence only: brier -0.030 (corrected p=0.003)
+  RF v1.2 settings, contaminated (as project) minus RF v1.2 settings, decon+reweight: auc +0.028 (corrected p=0.002)
+  RF v1.2 settings, contaminated (as project) minus RF v1.2 settings, decon+reweight: brier -0.006 (corrected p=0.094)

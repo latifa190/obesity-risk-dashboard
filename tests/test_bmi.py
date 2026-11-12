@@ -76,21 +76,6 @@ def test_trend_uses_only_last_8_weeks():
     assert t["n"] == 4 and all(p["weight_kg"] == 80 for p in t["points"])
 
 
-@pytest.mark.parametrize("body,habit,case,tone", [
-    ("healthy", "Normal_Weight", "aligned_healthy", "good"),
-    ("healthy", "Obesity_Type_I", "early_warning", "attention"),
-    ("obese1", "Normal_Weight", "catching_up", "good"),        # the 'just started healthy habits' case
-    ("obese2", "Overweight_Level_I", "improving", "neutral"),
-    ("over", "Obesity_Type_II", "aligned_risk", "attention"),
-    ("under", "Normal_Weight", "catching_up", "good"),
-    ("under", "Obesity_Type_I", "mixed", "neutral"),
-])
-def test_status_vs_habits_messages(body, habit, case, tone):
-    m = bmi.compare(body, habit)
-    assert m["case"] == case and m["tone"] == tone and m["text"]
-    assert "caused" not in m["text"].lower()
-
-
 def test_parse_weight_file():
     rows, errs = bmi.parse_weights(b"Date,Body Mass (kg)\n2026-10-01,84.2\n2026-10-04,83.9\n2026-10-04,80\nbad,1\n2026-10-08,999\n")
     assert [r["weight_kg"] for r in rows] == [84.2, 83.9] and len(errs) == 3

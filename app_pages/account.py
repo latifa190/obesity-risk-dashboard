@@ -6,7 +6,7 @@ from ui import db_call, local_time
 store = auth.get_store()
 st.title("Account & sharing")
 st.write(f"Signed in as **{auth.display_name()}**.")
-st.write(f"Stored: profile {'yes' if db_call(store.get_profile) else 'no'}, "
+st.write(f"Stored: questionnaire {'yes' if db_call(store.get_profile) else 'no'}, "
          f"{len(db_call(store.get_activity_days))} activity days, "
          f"{len(db_call(store.get_history))} assessments, "
          f"{len(db_call(store.get_weights))} weigh-ins.")
@@ -81,8 +81,10 @@ else:
 # ---- Delete account -----------------------------------------------------------
 st.divider()
 st.subheader("Delete my account and data")
-st.write("This permanently removes your profile, activity days, every saved assessment, "
-         "your height and weigh-ins, your physician shares, any physician notes and your iPhone link.")
+st.write("This permanently removes your questionnaire answers, activity days, every saved assessment, "
+         "your height and weigh-ins, your physician shares, any physician notes and your iPhone link. "
+         "Questionnaire answers cannot be edited once saved, so this is also the way to start again "
+         "with new answers.")
 sure = st.checkbox("I understand this can't be undone")
 typed = st.text_input("Type DELETE to confirm")
 if st.button("Delete my account and data", type="primary", disabled=not (sure and typed == "DELETE")):

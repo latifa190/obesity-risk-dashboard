@@ -33,13 +33,15 @@ GROUP_COLOR = {
     "Overweight_Level_II": "#C77A2A",   # dark amber
     "Obesity_Type_I": "#C0573D",        # light red
     "Obesity_Type_II": "#A2402B",       # red
-    "Obesity_Type_III": "#7A2A1C",      # dark red
+    "Obesity_Type_III": "#7A2A1C",
+    "BMI_below_25": "#2F6B4F",  # below threshold; not necessarily healthy
+    "BMI_25_plus": "#B54735",   # caution red      # dark red
 }
 OBESITY_LINE = GROUP_COLOR["Obesity_Type_II"]
 OBESE = ["Obesity_Type_I", "Obesity_Type_II", "Obesity_Type_III"]
 
 DISCLAIMER = ("This is an estimate, not a medical diagnosis. It comes from a computer model that "
-              "learned from a survey of people aged 14 to 61 in Mexico, Peru and Colombia, so it "
+              "learned from a survey of adults aged 20 to 61 in Mexico, Peru and Colombia, so it "
               "may not fit everyone. For advice about your weight or health, please talk to a "
               "doctor.")
 
@@ -105,10 +107,53 @@ def local_time(ts, fmt: str = "%d %b %Y, %H:%M") -> str:
 
 
 def group_name(c: str) -> str:
-    return schema.CLASS_DISPLAY[c]
+    return schema.CLASS_DISPLAY.get(c, str(c))
+
+
+# Share of adults with BMI >= 25 in the model's training data (137 of 334); checked against the
+# saved model in tests/test_calibrated_binary_model.py.
+BASE_RATE_BMI25 = 0.41
+# Published UAE reference, shown beside the estimate because the survey adults (young, Latin American)
+# are not the dashboard's users. UAE National Health Survey 2017-18 (WHO STEPS, measured, Emirati
+# nationals aged 18-69), as reported by the World Obesity Observatory: BMI >= 25 in 70.7% of men
+# (38.5% overweight + 32.2% obesity) and 71.1% of women (29.3% + 41.8%). No sex-combined figure
+# is published there; both sexes are about 7 in 10. Expatriates (most UAE residents) are not covered.
+UAE_BMI25 = 0.71
+FEW_DATA_AGE = 40    # only 18 of the 334 survey adults were 40 or older
+LEVEL_COLOR = {"lower": "#2F6B4F", "similar": "#B7791F", "higher": "#B54735"}
+
+
+def in_ten(p: float) -> str:
+    """'about N in 10', without implying certainty at the ends of the scale."""
+    if p >= 0.95:
+        return "more than 9 in 10"
+    if p < 0.05:
+        return "fewer than 1 in 10"
+    return f"about {round(p * 10)} in 10"
+
+
+def bmi25_level(p: float) -> str:
+    """Compare an estimate with the average adult in the data (about 4 in 10)."""
+    return "higher" if p >= BASE_RATE_BMI25 + 0.10 else "lower" if p <= BASE_RATE_BMI25 - 0.10 else "similar"
+
+
+def result_text(h: dict) -> str:
+    """Short result for tables: the estimate for binary assessments (never a yes/no verdict,
+    because a 0.5 cut-off misses most people with BMI >= 25), the group for older ones."""
+    probs = h.get("probabilities", {})
+    if "BMI_25_plus" in probs:
+        t = in_ten(probs['BMI_25_plus'])
+        return f"{t[0].upper() + t[1:]} with BMI ≥ 25"
+    return group_name(h["predicted_class"])
+
+
+def clarity_text(h: dict) -> str:
+    return "—" if "BMI_25_plus" in h.get("probabilities", {}) else h["confidence_label"]
 
 
 def chance_of_obesity(probs: dict) -> float:
+    if "BMI_25_plus" in probs:
+        return float(probs["BMI_25_plus"])
     return sum(probs.get(c, 0.0) for c in OBESE)
 
 
@@ -120,45 +165,48 @@ def prob_chart(probs: dict[str, float], compare: dict[str, float] | None = None,
     compare=None  -> one bar per group; `highlight` group full colour, others faded.
     compare=dict  -> two bars per group: lighter = saved result, darker = what-if.
     """
-    order = [group_name(c) for c in schema.CATEGORY_LABELS]
+    binary = "BMI_25_plus" in probs
+    classes = ["BMI_below_25", "BMI_25_plus"] if binary else schema.CATEGORY_LABELS
+    order = [group_name(c) for c in classes]
     rows = []
-    for i, c in enumerate(schema.CATEGORY_LABELS):
+    for c in classes:
         if compare is None:
             rows.append({"Group": group_name(c), "Chance": probs.get(c, 0.0), "Version": "Result",
-                         "Color": GROUP_COLOR[c],
-                         "Opacity": 1.0 if (highlight is None or c == highlight) else 0.45})
+                         "Color": GROUP_COLOR.get(c, GREY),
+                         "Opacity": 1.0 if (highlight is None or c == highlight) else 0.55})
         else:
             rows.append({"Group": group_name(c), "Chance": probs.get(c, 0.0),
-                         "Version": "1. Your saved result", "Color": GROUP_COLOR[c], "Opacity": 0.35})
+                         "Version": "1. Saved", "Color": GROUP_COLOR.get(c, GREY), "Opacity": 0.45})
             rows.append({"Group": group_name(c), "Chance": compare.get(c, 0.0),
-                         "Version": "2. With your changes", "Color": GROUP_COLOR[c], "Opacity": 1.0})
+                         "Version": "2. Alternative", "Color": GROUP_COLOR.get(c, GREY), "Opacity": 1.0})
     df = pd.DataFrame(rows)
+    # A two-outcome chart needs wider, shorter labels and generous vertical spacing.
     y = alt.Y("Group:N", sort=order, title=None,
-              axis=alt.Axis(labelLimit=0, labelFontSize=13, labelColor=INK, ticks=False,
-                            domain=False, labelPadding=8))
-    x = alt.X("Chance:Q", scale=alt.Scale(domain=[0, 1]), title="Chance",
-              axis=alt.Axis(format="%", values=[0, 0.25, 0.5, 0.75, 1], labelFontSize=12,
-                            labelColor=MUTED, titleColor=MUTED, titleFontWeight="normal",
-                            gridColor="#EDE6DA", domain=False, ticks=False, labelFlush=True))
+              axis=alt.Axis(labelLimit=240, labelFontSize=13, labelColor=INK,
+                            ticks=False, domain=False, labelPadding=12))
+    x = alt.X("Chance:Q", scale=alt.Scale(domain=[0, 1.12]), title="Estimated proportion",
+              axis=alt.Axis(format="%", values=[0, 0.25, 0.5, 0.75, 1],
+                            labelColor=MUTED, gridColor="#EDE6DA", domain=False, ticks=False))
     enc = dict(y=y, x=x)
-    tip = [alt.Tooltip("Group:N", title="Group"), alt.Tooltip("Chance:Q", title="Chance", format=".0%")]
+    tip = [alt.Tooltip("Group:N", title="BMI group"),
+           alt.Tooltip("Chance:Q", title="Estimated proportion", format=".0%")]
     if compare is not None:
-        enc["yOffset"] = alt.YOffset("Version:N", sort=["1. Your saved result", "2. With your changes"])
-        tip = [alt.Tooltip("Version:N", title="")] + tip
+        enc["yOffset"] = alt.YOffset("Version:N", sort=["1. Saved", "2. Alternative"])
+        tip.insert(0, alt.Tooltip("Version:N", title="Scenario"))
     base = alt.Chart(df).encode(**enc)
-    bars = base.mark_bar(cornerRadiusEnd=3, height={"band": 0.8}).encode(
-        color=alt.Color("Color:N", scale=None), opacity=alt.Opacity("Opacity:Q", scale=None),
-        tooltip=tip)
-    labels = base.mark_text(align="left", dx=5, fontSize=12, color=INK).encode(
+    bars = base.mark_bar(cornerRadiusEnd=3).encode(
+        color=alt.Color("Color:N", scale=None),
+        opacity=alt.Opacity("Opacity:Q", scale=None), tooltip=tip)
+    labels = base.mark_text(align="left", dx=7, fontSize=12, color=INK).encode(
         text=alt.Text("Chance:Q", format=".0%"))
-    n = len(schema.CATEGORY_LABELS) * (2 if compare is not None else 1)
-    chart = (bars + labels).properties(height=height or (n * (22 if compare is not None else 34) + 30))
-    chart = chart.configure_view(strokeWidth=0)
-    st.altair_chart(chart, width="stretch")
+    per_group = 88 if binary and compare is not None else 62 if binary else 42
+    chart = (bars + labels).properties(height=height or len(classes) * per_group)
+    st.altair_chart(chart.configure_view(strokeWidth=0), width="stretch")
 
 
-def trend_chart(df: pd.DataFrame, height: int = 260) -> None:
-    """Chance of obesity (any level) over time. df: columns When, Chance, Result."""
+def trend_chart(df: pd.DataFrame, height: int = 260, y_title: str = "Chance of obesity (any level)",
+                tip_title: str = "Chance of obesity") -> None:
+    """A model estimate over time. df: columns When, Chance, Result."""
     df = df.copy()
     when = pd.to_datetime(df["When"], utc=True).dt.tz_convert(LOCAL_TZ).dt.tz_localize(None)
     df["When"] = when
@@ -172,14 +220,14 @@ def trend_chart(df: pd.DataFrame, height: int = 260) -> None:
                 scale=alt.Scale(nice="day"),
                 axis=alt.Axis(format="%d %b", labelAngle=0, labelLimit=0, labelColor=MUTED,
                               grid=False, values=ticks, labelFlush=True)),
-        y=alt.Y("Chance:Q", title="Chance of obesity (any level)",
+        y=alt.Y("Chance:Q", title=y_title,
                 scale=alt.Scale(domain=[0, 1]),
                 axis=alt.Axis(format="%", values=[0, 0.25, 0.5, 0.75, 1], labelColor=MUTED,
                               titleColor=MUTED, titleFontWeight="normal", gridColor="#EDE6DA",
                               titleLimit=0)),
         tooltip=[alt.Tooltip("When:T", title="Date (UAE time)", format="%d %b %Y, %H:%M"),
                  alt.Tooltip("Result:N", title="Result"),
-                 alt.Tooltip("Chance:Q", title="Chance of obesity", format=".0%")],
+                 alt.Tooltip("Chance:Q", title=tip_title, format=".0%")],
     ).properties(height=height, padding={"left": 5, "top": 5, "bottom": 5, "right": 30}
                  ).configure_view(strokeWidth=0)
     st.altair_chart(chart, width="stretch")
@@ -262,45 +310,6 @@ def body_status(store, profile: dict | None) -> dict:
             "stale": (today - last["date"]).days > bmi.STALE_DAYS, "weights": weights, "today": today}
 
 
-def body_panel(body: dict | None, result: dict) -> None:
-    """Two cards side by side: measured BMI now, and the group the habits resemble."""
-    if not body:
-        return
-    import bmi
-    if body["state"] in ("minor", "no_age"):
-        return
-    if body["state"] == "no_data":
-        st.caption("Add your height and weight on the **Weight & BMI** page to see where you are now "
-                   "next to where your habits point. It is optional and never changes this result.")
-        return
-    pc = result["predicted_class"]
-    bcol = GROUP_COLOR[bmi.COLOR_GROUP[body["key"]]]
-    lo, hi = body["range"]
-    when = f"{body['date']:%d %b %Y}"
-    card = ("<div style='flex:1 1 230px; min-width:0; background:{bg}; border:1px solid #E4DCCD; "
-            "border-left:6px solid {c}; border-radius:10px; padding:12px 14px; overflow-wrap:anywhere;'>"
-            "<div style='color:{m}; font-size:0.85rem;'>{lab}</div>"
-            "<div style='color:{c}; font-size:1.25rem; font-weight:700; line-height:1.3;'>{val}</div>"
-            "<div style='color:{m}; font-size:0.85rem; line-height:1.4; margin-top:2px;'>{note}</div></div>")
-    left = card.format(bg=CARD_BG, c=bcol, m=MUTED, lab="Where you are now (measured)",
-                       val=_esc(f"BMI {body['bmi']:.1f} · {body['label']}"),
-                       note=_esc(f"{body['weight']:.1f} kg on {when}. Healthy range for your height: "
-                                 f"{lo:.0f}–{hi:.0f} kg."))
-    right = card.format(bg=CARD_BG, c=GROUP_COLOR[pc], m=MUTED, lab="Where your habits point (estimated)",
-                        val=_esc(group_name(pc)),
-                        note=_esc("From your questionnaire and Apple Watch answers in this assessment."))
-    st.markdown("<div style='margin:10px 0 2px 0; font-weight:700; color:" + INK + ";'>"
-                "Your weight now and where your habits point</div>"
-                f"<div style='display:flex; flex-wrap:wrap; gap:10px; margin:4px 0 8px 0;'>{left}{right}</div>",
-                unsafe_allow_html=True)
-    msg = bmi.compare(body["key"], pc)
-    show = {"good": st.success, "attention": st.warning, "neutral": st.info}[msg["tone"]]
-    show(f"**{msg['title']}.** {msg['text']}")
-    if body["stale"]:
-        st.caption(f"Your latest weigh-in is from {when}. Add a new one on the Weight & BMI page to keep "
-                   "this comparison current.")
-
-
 def summary_points(result: dict, whose: str = "your", short: bool = False) -> None:
     """'What this means' in everyday words. whose='your' or "the patient's"."""
     pc = result["predicted_class"]
@@ -357,15 +366,84 @@ def groups_explainer() -> None:
                         f"</span></div>", unsafe_allow_html=True)
 
 
+@st.cache_resource(show_spinner=False)
+def _bundle():
+    import inference
+    return inference.load_model()
+
+
+def estimate_range(result: dict):
+    """(low, high) 95% range for a saved or fresh estimate, or None when it cannot be computed
+    (older model versions, or a model without stored bootstrap refits)."""
+    if result.get("interval"):
+        return tuple(result["interval"])
+    try:
+        import binary_model
+        bundle, snap = _bundle(), result["profile_snapshot"]
+        if result.get("model_version") != bundle["version"]:
+            return None
+        return binary_model.predict_interval(
+            bundle, snap["age"], schema.OPTIONS["gender"][int(snap["gender"])],
+            "yes" if int(snap["family_history"]) == 1 else "no", int(snap["faf"]))
+    except Exception:
+        return None
+
+
+def range_text(interval) -> str:
+    if not interval:
+        return ""
+    lo, hi = interval
+    a, b = round(lo * 10), round(hi * 10)
+    if hi >= 0.95 and a != b:
+        return f"likely range {a} in 10 or more"
+    return f"likely range {a} to {b} in 10" if a != b else f"likely range {lo:.0%} to {hi:.0%}"
+
+
+LEGACY_NOTE = ("This result comes from an earlier version of the model (seven weight groups) that is no longer "
+               "used: testing showed it was not reliable for real people. Press **Update my assessment** on the "
+               "assessment page for a current estimate. Older results stay in your history.")
+
+
 def render_result(result: dict, heading: str = "Your latest assessment",
-                  detailed: bool = True, body: dict | None = None) -> None:
-    """detailed=False: the result, the scale and the key points (Home).
-    detailed=True: also why, the chance of every group, and the details.
-    body: optional measured-BMI status (body_status) shown beside the habit result."""
+                  detailed: bool = True) -> None:
+    """detailed=False: the result and key points (Home).
+    detailed=True: also why, the chance of every group, and the details."""
+    if "BMI_25_plus" in result.get("probabilities", {}):
+        st.subheader(heading)
+        pc = result["predicted_class"]
+        p = result["probabilities"]["BMI_25_plus"]
+        level = bmi25_level(p)
+        colour = LEVEL_COLOR[level]
+        compared = {"higher": "higher than", "lower": "lower than", "similar": "close to"}[level]
+        rng = range_text(estimate_range(result))
+        st.markdown(f"<div style='background:white;border-left:6px solid {colour};border-radius:10px;padding:16px;margin:8px 0'><div style='color:#6B7478'>Survey-based BMI threshold estimate</div><div style='font-size:1.7rem;font-weight:700;color:{colour}'>{in_ten(p)[0].upper() + in_ten(p)[1:]} people like you have BMI ≥ 25</div><div style='color:#6B7478;margin-top:4px'>{(rng[0].upper() + rng[1:] + ' · ') if rng else ''}{compared} the average adult in the survey (about {round(BASE_RATE_BMI25 * 10)} in 10)</div></div>",unsafe_allow_html=True)
+        st.write("This estimate comes from people in the survey with a similar age, gender and family history, "
+                 "and whether they exercised regularly. It is not your measured BMI.")
+        st.caption("The range shows how much the estimate could move with a different sample of survey participants; "
+                   "it is based on 334 adults. This is an observational survey association, not a prediction of "
+                   "future weight or a diagnosis. BMI below 25 also includes underweight.")
+        st.caption(f"For comparison, about {round(UAE_BMI25 * 10)} in 10 Emirati adults aged 18–69 had BMI ≥ 25 when "
+                   "measured in the UAE National Health Survey 2017–18 (figures for expatriate residents are not "
+                   "included). The survey this model learned from had younger participants from Latin America, so "
+                   "its average is lower.")
+        if (result.get("profile_snapshot") or {}).get("age", 0) >= FEW_DATA_AGE:
+            st.warning(f"Only 18 of the 334 survey adults were aged {FEW_DATA_AGE} or over, so for your age the estimate "
+                       "relies mostly on the trend seen in younger people. Treat it, and its range, as less certain "
+                       "than it looks.")
+        if detailed:
+            st.markdown("#### Estimated proportions in the research data")
+            prob_chart(result['probabilities'],highlight=pc)
+            render_factors(result.get('top_factors') or [],pc,result.get('profile_snapshot'))
+        st.warning("Research prototype. The model uses the dataset's original survey records (adults in Mexico, "
+                   "Peru and Colombia), identified by their position and format in the file, not by a formal label. "
+                   "It is not clinically validated and has not been tested on UAE residents.")
+        if result.get('timestamp'):
+            st.caption(f"Saved {local_time(result['timestamp'])} · model version {result.get('model_version')}")
+        return
     st.subheader(heading)
     pc = result["predicted_class"]
+    st.warning(LEGACY_NOTE)
     result_card(pc)
-    body_panel(body, result)
     summary_points(result, short=not detailed)
     ts = result.get("timestamp")
     if not detailed:
@@ -396,6 +474,19 @@ def render_factors(factors: list[dict], predicted_class: str,
     """The answers that mattered most, as a plain list with a bar each
     (wraps on any screen; no axis to cut off)."""
     if not factors:
+        return
+    if predicted_class in ('BMI_below_25', 'BMI_25_plus'):
+        st.markdown('#### Which inputs influenced the estimate?')
+        st.caption('Compared with the average adult in the survey, strongest first. These are associations '
+                   'in the survey data, not causes.')
+        for factor in factors:
+            direction = factor['direction']
+            if factor.get('relative_to') != 'BMI_25_plus' and predicted_class == 'BMI_below_25':
+                direction = 'lowers' if direction == 'raises' else 'raises'   # older saved results
+            arrow, colour = ('▲', '#B54735') if direction == 'raises' else ('▼', '#2F6B4F')
+            st.markdown(f"<div style='margin:4px 0'><span style='color:{colour};font-weight:700'>{arrow} {direction} "
+                        f"the estimate</span> · <b>{_esc(factor['feature_name'])}</b>: {_esc(factor['answer'])}</div>",
+                        unsafe_allow_html=True)
         return
     name = group_name(predicted_class)
     color = GROUP_COLOR[predicted_class]
@@ -436,3 +527,38 @@ def render_factors(factors: list[dict], predicted_class: str,
             label = schema.DISPLAY_NAMES.get(feat, f.get("feature_name", feat))
             sign = "+" if f["direction"] == "raises" else "−"
             st.markdown(f"- **{label}**: {sign}{f['magnitude'] * 100:.1f} percentage points")
+
+
+def comparable_history(hist: list[dict]) -> tuple[list[dict], bool]:
+    """Assessments that can share one trend line: same model version as the newest one.
+    Returns (rows, is_binary). Different model versions are never joined, because the same
+    person can get a different estimate from a different model."""
+    if not hist:
+        return [], False
+    latest = max(hist, key=lambda h: h["timestamp"])
+    rows = [h for h in hist if h.get("model_version") == latest.get("model_version")]
+    return rows, "BMI_25_plus" in latest.get("probabilities", {})
+
+
+def render_guidance(answers: dict) -> None:
+    """General public-health guidance for the answers the model does not use."""
+    import guidance
+    items = guidance.habit_guidance(answers)
+    if not items:
+        return
+    st.subheader("General guidance on your habits")
+    st.caption("This compares your answers with published health guidance. It is **not** a prediction from the "
+               "model and does not change your estimate: the survey data cannot show what changing these habits "
+               "would do to your weight.")
+    groups = [("Worth looking at", guidance.IMPROVE, "#B7791F"), ("Already in line with guidance", guidance.GOOD, "#2F6B4F"),
+              ("Good to know", guidance.INFO, "#6B7478")]
+    for title, status, colour in groups:
+        rows = [i for i in items if i["status"] == status]
+        if not rows:
+            continue
+        st.markdown(f"<div style='font-weight:700;color:{colour};margin-top:10px'>{title}</div>", unsafe_allow_html=True)
+        for i in rows:
+            src = f" <span style='color:#8A9296;font-size:0.8rem'>({_esc(i['source'])})</span>" if i["source"] else ""
+            st.markdown(f"<div style='border-left:4px solid {colour};background:white;border-radius:8px;padding:10px 14px;"
+                        f"margin:6px 0'><b>{_esc(i['topic'])}</b>: {_esc(i['answer'])}<br>"
+                        f"<span style='color:#3A4347'>{_esc(i['message'])}</span>{src}</div>", unsafe_allow_html=True)

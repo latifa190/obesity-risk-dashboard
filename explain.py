@@ -1,70 +1,46 @@
-"""
-explain.py — per-prediction SHAP explanations.
+"""Exact contributions of each model input for the logistic regression (log-odds scale).
 
-The deployed model is CalibratedClassifierCV(ensemble=False) wrapping one
-Pipeline(preprocessing -> RandomForest). SHAP's TreeExplainer runs on that
-single forest. Contributions are in the forest's (pre-calibration) probability
-units for the predicted class; the sigmoid calibration is monotonic per
-class, so the direction of each factor is unchanged.
+Each contribution is coefficient x (this person's value minus the average survey adult's value),
+so it says how the answer moves the estimate compared with the average adult. The contributions
+plus the average adult's log-odds add up exactly to the model's log-odds. They describe
+associations in the survey, not causes. Directions are always relative to BMI >= 25.
 """
-from __future__ import annotations
-
 import numpy as np
 import pandas as pd
-import shap
 
 import schema
 
-_EXPLAINERS: dict[int, tuple] = {}
+
+def _grouped(bundle, vector):
+    a = dict(zip(schema.FEATURE_ORDER, vector))
+    model = bundle['model']; pre = model.named_steps['pre']; lr = model.named_steps['classifier']
+    X = pd.DataFrame([{'Age': a['age'], 'Gender': schema.OPTIONS['gender'][int(a['gender'])],
+                       'family_history_with_overweight': 'yes' if int(a['family_history']) else 'no',
+                       'FAF': int(a['faf'])}])
+    z = pre.transform(X)
+    z = np.asarray(z.toarray() if hasattr(z, 'toarray') else z)[0]
+    centre = np.asarray(bundle.get('transformed_means', np.zeros_like(z)), dtype=float)
+    contributions = (z - centre) * lr.coef_[0]
+    grouped = {k: 0.0 for k in ('age', 'gender', 'family_history', 'faf')}
+    for name, val in zip(pre.get_feature_names_out(), contributions):
+        feat = ('gender' if 'Gender' in name else 'family_history' if 'family_history' in name
+                else 'age' if 'Age' in name else 'faf')
+        grouped[feat] += float(val)
+    baseline = float(lr.intercept_[0] + centre @ lr.coef_[0])
+    return a, grouped, baseline
 
 
-def _parts(bundle: dict):
-    key = id(bundle["model"])
-    if key not in _EXPLAINERS:
-        pipe = bundle["model"].calibrated_classifiers_[0].estimator
-        pre, rf = pipe.named_steps["pre"], pipe.named_steps["rf"]
-        names = list(pre.get_feature_names_out())
-        owner = []
-        for n in names:
-            if n in schema.FEATURE_ORDER:
-                owner.append(n)
-            else:
-                owner.append(next(f for f in schema.NOMINAL_FEATURES if n.startswith(f + "_")))
-        _EXPLAINERS[key] = (pre, rf, shap.TreeExplainer(rf), owner)
-    return _EXPLAINERS[key]
+def explain_prediction(bundle, vector, class_label=None, top_k=4):
+    """Ranked inputs. `direction` is 'raises' or 'lowers' the estimate of BMI >= 25
+    (class_label is accepted for compatibility and ignored)."""
+    a, grouped, _ = _grouped(bundle, vector)
+    ranked = sorted(grouped.items(), key=lambda kv: abs(kv[1]), reverse=True)
+    return [{'feature': k, 'feature_name': schema.DISPLAY_NAMES[k], 'answer': schema.label_for(k, a[k]),
+             'direction': 'raises' if v > 0 else 'lowers', 'relative_to': 'BMI_25_plus',
+             'magnitude': round(abs(v), 4)} for k, v in ranked[:top_k]]
 
 
-def shap_for_class(bundle: dict, feature_vector: list[float], class_label: str):
-    """Returns (per_question_contributions: dict, base_value: float,
-    forest_probability: float) for one class, one-hot columns summed back."""
-    pre, rf, explainer, owner = _parts(bundle)
-    X = pre.transform(pd.DataFrame([feature_vector], columns=schema.FEATURE_ORDER))
-    ci = list(rf.classes_).index(class_label)
-    sv = np.asarray(explainer.shap_values(X))        # (1, n_cols, n_classes)
-    if sv.ndim == 3:
-        col_vals = sv[0, :, ci]
-    else:                                            # older shap: list per class
-        col_vals = np.asarray(explainer.shap_values(X)[ci])[0]
-    base = float(np.atleast_1d(explainer.expected_value)[ci])
-    per_q = {f: 0.0 for f in schema.FEATURE_ORDER}
-    for f, v in zip(owner, col_vals):
-        per_q[f] += float(v)
-    forest_p = float(rf.predict_proba(X)[0, ci])
-    return per_q, base, forest_p
-
-
-def explain_prediction(bundle: dict, feature_vector: list[float],
-                       class_label: str | None = None, top_k: int = 5) -> list[dict]:
-    """Returns the top factors, each {feature, feature_name, answer, direction,
-    magnitude}, ranked by size, toward the predicted (or given) class."""
-    if class_label is None:
-        from inference import predict
-        class_label = predict(bundle, feature_vector)["predicted_class"]
-    per_q, _, _ = shap_for_class(bundle, feature_vector, class_label)
-    answers = schema.decode_vector(feature_vector)
-    ranked = sorted(per_q.items(), key=lambda kv: abs(kv[1]), reverse=True)
-    return [{"feature": f, "feature_name": schema.DISPLAY_NAMES[f],
-             "answer": schema.label_for(f, answers[f]),
-             "direction": "raises" if v > 0 else "lowers",
-             "magnitude": round(abs(v), 4)}
-            for f, v in ranked[:top_k] if abs(v) > 1e-9]
+def contributions_and_baseline(bundle, vector):
+    """(signed contributions per input, average-adult log-odds); they sum to the model's log-odds."""
+    _, grouped, baseline = _grouped(bundle, vector)
+    return grouped, baseline

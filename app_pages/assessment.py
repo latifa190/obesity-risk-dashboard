@@ -4,13 +4,14 @@ import activity
 import auth
 import schema
 from assessment import build_answers, missing_profile_fields, run_assessment, simulate
-from ui import DISCLAIMER, body_status, db_call, group_name, prob_chart, render_factors, render_result
+from ui import DISCLAIMER, db_call, in_ten, prob_chart, render_guidance, render_result
 
 store = auth.get_store()
 bundle = auth.get_model()
 st.title("Your assessment")
-st.write("The model compares your answers with thousands of people in a health survey and "
-         "estimates which weight group your habits are most similar to.")
+st.write("This research model estimates how common BMI ≥ 25 is among survey participants with a similar age, "
+         "gender and family history, and whether they exercised regularly. Your other answers are compared "
+         "with health guidance further down this page; they do not change the estimate.")
 
 profile = db_call(store.get_profile)
 missing = missing_profile_fields(profile)
@@ -31,6 +32,15 @@ if not missing:
                 f"\"**{schema.OPTIONS['faf'][watch_level]}**\". This replaces your questionnaire "
                 f"answer (\"{schema.OPTIONS['faf'][typed]}\"). If it doesn't look right, choose "
                 f"a different answer below.")
+        import datetime as _dt
+        _today = _dt.date.today()
+        _unworn = sum(1 for d in db_call(store.get_activity_days)
+                      if d.get("steps", 0) < activity.MIN_STEPS_WORN
+                      and 0 <= (_today - d["date"]).days < activity.RECENT_WINDOW_DAYS)
+        if _unworn:
+            st.caption(f"The Watch was not worn on {_unworn} of the last {activity.RECENT_WINDOW_DAYS} days. "
+                       "Exercise on those days is not counted, and Apple only counts minutes at a brisk-walk "
+                       "pace or faster. If you exercised without the Watch, choose your own answer below.")
         opts = list(schema.OPTIONS["faf"])
         chosen = st.selectbox("Exercise per week to use", opts, index=opts.index(watch_level),
                               format_func=lambda c: schema.OPTIONS["faf"][c]
@@ -54,8 +64,14 @@ if missing:
     st.page_link("app_pages/profile.py", label="Go to the questionnaire →")
 
 label = "Update my assessment" if latest else "Get my assessment"
-if st.button(label, type="primary", disabled=bool(missing)):
-    result = run_assessment(bundle, build_answers(profile, activity_level), source, days_used)
+if profile and profile.get("age") is not None and not 20 <= profile["age"] <= 61:
+    st.warning("The revised research model supports ages 20–61. Your saved older assessments can still be viewed, but you cannot generate a new estimate for this age.")
+if st.button(label, type="primary", disabled=bool(missing) or bool(profile and profile.get("age") is not None and not 20 <= profile["age"] <= 61)):
+    try:
+        result = run_assessment(bundle, build_answers(profile, activity_level), source, days_used)
+    except (ValueError, KeyError) as exc:
+        st.error(f"Could not create assessment: {exc}")
+        st.stop()
     db_call(store.save_assessment, result)
     st.toast("Assessment saved")
     latest = db_call(store.get_latest_assessment)
@@ -64,40 +80,44 @@ if not latest:
     st.info("You don't have an assessment yet. Press the button above to get your first one.")
     st.stop()
 
-render_result(latest, body=body_status(store, profile))
+render_result(latest)
+# Measured BMI is shown only on the Weight & BMI page, so the model estimate and the
+# measurement are never read side by side as two versions of the same number.
+st.page_link("app_pages/weight.py", label="See your measured BMI and weight trend →", icon=":material/monitor_weight:")
 st.caption(DISCLAIMER)
 
 # ---- What-if (never saved) ----------------------------------------------------
 st.divider()
-st.subheader("Try changing your habits")
-st.write("Pick different answers to see how your result could change. "
-         "**Nothing here is saved** and your real answers stay the same.")
-base = {f: latest["profile_snapshot"][f] for f in schema.FEATURE_ORDER}
-changes = {}
-cols = st.columns(2)
-for i, f in enumerate(schema.MODIFIABLE_FEATURES):
-    opts = list(schema.OPTIONS[f])
-    with cols[i % 2]:
-        v = st.selectbox(schema.DISPLAY_NAMES[f], opts, index=opts.index(int(base[f])),
-                         format_func=lambda c, f=f: schema.OPTIONS[f][c], key=f"wi_{f}")
-    if v != int(base[f]):
-        changes[f] = v
-
-if changes:
-    sim = simulate(bundle, base, changes)
-    a, b = latest["predicted_class"], sim["predicted_class"]
-    pa, pb = latest["probabilities"], sim["probabilities"]
-    if a != b:
-        st.success(f"With these changes, your answers would be most similar to "
-                   f"**{group_name(b)}** ({pb[b]:.0%} chance) instead of "
-                   f"**{group_name(a)}** ({pa[a]:.0%} chance).")
-    else:
-        st.info(f"With these changes, your result would stay **{group_name(a)}**, and its "
-                f"chance would go from {pa[a]:.0%} to {pb[a]:.0%}.")
-    st.caption("Lighter bars: your saved result. Darker bars: with your changes.")
-    prob_chart(pa, compare=pb)
-    render_factors(sim["top_factors"], b, {**base, **changes})
-    st.caption("What-if uses the same model, so it has the same limits: treat it as a rough "
-               "guide, not a promise.")
+st.subheader("Try a different activity level")
+if "BMI_25_plus" not in latest.get("probabilities", {}):
+    st.info("This is a result from an older model. Press the button above to create a new assessment "
+            "with the current model, then compare here.")
+elif not 20 <= latest["profile_snapshot"]["age"] <= 61:
+    st.info("This saved assessment cannot be compared with the current adult research model.")
 else:
-    st.caption("Change any answer above to compare.")
+    st.write("Activity is the one answer in the estimate that you can change. Pick the other option to "
+             "compare. **Nothing here is saved** and your real answers stay the same.")
+    base = {f: latest["profile_snapshot"][f] for f in schema.FEATURE_ORDER}
+    active_now = int(base["faf"]) > 0
+    labels = ["No regular exercise", "Exercise on at least 1 day a week"]
+    pick = st.radio("Activity to compare", labels, index=int(active_now), horizontal=True, key="wi_active")
+    active_alt = pick == labels[1]
+    if active_alt != active_now:
+        try:
+            sim = simulate(bundle, base, {"faf": 1 if active_alt else 0})
+        except (ValueError, KeyError) as exc:
+            st.error(f"Cannot compare: {exc}")
+            st.stop()
+        p = latest["probabilities"]["BMI_25_plus"]
+        q = sim["probabilities"]["BMI_25_plus"]
+        st.info(f"Saved estimate: **{in_ten(p)}** ({p:.0%}) · With the other option: "
+                f"**{in_ten(q)}** ({q:.0%})")
+        prob_chart(latest["probabilities"], compare=sim["probabilities"])
+    st.caption("In the survey, the difference was between people who did no regular exercise and people who did "
+               "any. Exercising more often than 1 to 2 days a week showed no further difference for this outcome, "
+               "although more activity is recommended for health in general. This compares groups of people; "
+               "it is not evidence that changing your activity will change your BMI.")
+
+# ---- General guidance (not from the model) -------------------------------------
+st.divider()
+render_guidance(latest["profile_snapshot"])

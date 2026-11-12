@@ -1,0 +1,1069 @@
+{
+ "model_version": "binary-research-3",
+ "A_genuine": {
+  "n": 334,
+  "n_bmi25": 137,
+  "repeats": 10,
+  "folds": 5,
+  "metrics_at_0_5": {
+   "accuracy": {
+    "mean": 0.6625748502994011,
+    "sd": 0.009184348293519742
+   },
+   "balanced_accuracy": {
+    "mean": 0.6267016191781838,
+    "sd": 0.010063701047383838
+   },
+   "mcc": {
+    "mean": 0.27838362722688703,
+    "sd": 0.021156491523776057
+   },
+   "auc": {
+    "mean": 0.7121123420652858,
+    "sd": 0.006642989587501259
+   },
+   "brier": {
+    "mean": 0.20857257592410444,
+    "sd": 0.002121286819757266
+   },
+   "precision_below25": {
+    "mean": 0.6747351038759726,
+    "sd": 0.007249874491549633
+   },
+   "recall_below25": {
+    "mean": 0.8263959390862944,
+    "sd": 0.010839673352316063
+   },
+   "f1_below25": {
+    "mean": 0.7428634489756472,
+    "sd": 0.006910478351556247
+   },
+   "precision_25plus": {
+    "mean": 0.6311343490082358,
+    "sd": 0.016493331863162822
+   },
+   "recall_25plus": {
+    "mean": 0.42700729927007297,
+    "sd": 0.018823061252887047
+   },
+   "f1_25plus": {
+    "mean": 0.5091975586199762,
+    "sd": 0.01680612742788591
+   },
+   "macro_precision": {
+    "mean": 0.6529347264421042,
+    "sd": 0.011344734634500695
+   },
+   "macro_recall": {
+    "mean": 0.6267016191781838,
+    "sd": 0.010063701047383838
+   },
+   "macro_f1": {
+    "mean": 0.6260305037978118,
+    "sd": 0.011123959673932477
+   },
+   "weighted_precision": {
+    "mean": 0.6568509619092662,
+    "sd": 0.010491627243438597
+   },
+   "weighted_recall": {
+    "mean": 0.6625748502994011,
+    "sd": 0.009184348293519742
+   },
+   "weighted_f1": {
+    "mean": 0.6470184580213749,
+    "sd": 0.010197895868957656
+   },
+   "baseline_always_below25_accuracy": 0.5898203592814372,
+   "baseline_always_below25_macro_f1": 0.3709981167608286
+  },
+  "confusion_matrix_summed_over_repeats": [
+   [
+    1628,
+    342
+   ],
+   [
+    785,
+    585
+   ]
+  ],
+  "confusion_matrix_note": "rows = true (below 25, 25+), columns = predicted; summed over 10 repeats, each person counted once per repeat",
+  "display_levels": {
+   "lower": {
+    "n": 118,
+    "observed_bmi25": 0.2288135593220339,
+    "mean_estimate": 0.23086274599669102
+   },
+   "similar": {
+    "n": 132,
+    "observed_bmi25": 0.42424242424242425,
+    "mean_estimate": 0.4102225887922375
+   },
+   "higher": {
+    "n": 84,
+    "observed_bmi25": 0.6428571428571429,
+    "mean_estimate": 0.6595395054831711
+   }
+  },
+  "subgroups": {
+   "all": {
+    "n": 334,
+    "n_bmi25": 137,
+    "observed": 0.4101796407185629,
+    "mean_estimate": 0.40955839583464454,
+    "calibration_gap": -0.0006212448839183482,
+    "enough_for_conclusions": true,
+    "auc": 0.7126977657564193,
+    "auc_ci95": [
+     0.6542418020991659,
+     0.7679095892555119
+    ],
+    "recall_25plus": 0.4306569343065693,
+    "specificity": 0.8375634517766497,
+    "calibration_gap_ci95": [
+     -0.047078010706517716,
+     0.04772745078547544
+    ]
+   },
+   "women": {
+    "n": 151,
+    "n_bmi25": 54,
+    "observed": 0.3576158940397351,
+    "mean_estimate": 0.3657924896440653,
+    "calibration_gap": 0.008176595604330206,
+    "enough_for_conclusions": true,
+    "auc": 0.740168003054601,
+    "auc_ci95": [
+     0.6567387585532746,
+     0.8179883738373838
+    ],
+    "recall_25plus": 0.3333333333333333,
+    "specificity": 0.8556701030927836,
+    "calibration_gap_ci95": [
+     -0.06350662451969903,
+     0.08053590147779029
+    ]
+   },
+   "men": {
+    "n": 183,
+    "n_bmi25": 83,
+    "observed": 0.453551912568306,
+    "mean_estimate": 0.4456712473908055,
+    "calibration_gap": -0.007880665177500523,
+    "enough_for_conclusions": true,
+    "auc": 0.6872289156626507,
+    "auc_ci95": [
+     0.6076269157088123,
+     0.7625601516772199
+    ],
+    "recall_25plus": 0.4939759036144578,
+    "specificity": 0.8200000000000001,
+    "calibration_gap_ci95": [
+     -0.07978655864945487,
+     0.05912019273359114
+    ]
+   },
+   "age 20-24": {
+    "n": 215,
+    "n_bmi25": 65,
+    "observed": 0.3023255813953488,
+    "mean_estimate": 0.32290587068655124,
+    "calibration_gap": 0.020580289291202425,
+    "enough_for_conclusions": true,
+    "auc": 0.6524102564102564,
+    "auc_ci95": [
+     0.5714798174048173,
+     0.7252526743825018
+    ],
+    "recall_25plus": 0.12307692307692308,
+    "specificity": 0.94,
+    "calibration_gap_ci95": [
+     -0.0399251715417364,
+     0.0778224841771934
+    ]
+   },
+   "age 25-29": {
+    "n": 50,
+    "n_bmi25": 24,
+    "observed": 0.48,
+    "mean_estimate": 0.4273642007589567,
+    "calibration_gap": -0.05263579924104328,
+    "enough_for_conclusions": true,
+    "auc": 0.5512820512820513,
+    "auc_ci95": [
+     0.39736201298701296,
+     0.7166098092728526
+    ],
+    "recall_25plus": 0.2916666666666667,
+    "specificity": 0.7307692307692308,
+    "calibration_gap_ci95": [
+     -0.18859892953549887,
+     0.09319355115562371
+    ]
+   },
+   "age 30-39": {
+    "n": 51,
+    "n_bmi25": 32,
+    "observed": 0.6274509803921569,
+    "mean_estimate": 0.6159142866644685,
+    "calibration_gap": -0.011536693727688396,
+    "enough_for_conclusions": true,
+    "auc": 0.6430921052631579,
+    "auc_ci95": [
+     0.472949635490754,
+     0.800988122609725
+    ],
+    "recall_25plus": 0.90625,
+    "specificity": 0.26315789473684215,
+    "calibration_gap_ci95": [
+     -0.14049508124104115,
+     0.12083242625269787
+    ]
+   },
+   "age 40-61": {
+    "n": 18,
+    "n_bmi25": 16,
+    "observed": 0.8888888888888888,
+    "mean_estimate": 0.8104390751848338,
+    "calibration_gap": -0.07844981370405502,
+    "enough_for_conclusions": false,
+    "calibration_gap_ci95": [
+     -0.22473503294217853,
+     0.1127148941972846
+    ]
+   },
+   "family history yes": {
+    "n": 214,
+    "n_bmi25": 103,
+    "observed": 0.48130841121495327,
+    "mean_estimate": 0.47231111898782047,
+    "calibration_gap": -0.008997292227132803,
+    "enough_for_conclusions": true,
+    "auc": 0.6615061663605354,
+    "auc_ci95": [
+     0.5897683566433566,
+     0.7339383459666714
+    ],
+    "recall_25plus": 0.4854368932038835,
+    "specificity": 0.7477477477477478,
+    "calibration_gap_ci95": [
+     -0.07600783946428212,
+     0.054948192135990274
+    ]
+   },
+   "family history no": {
+    "n": 120,
+    "n_bmi25": 34,
+    "observed": 0.2833333333333333,
+    "mean_estimate": 0.2976493728781474,
+    "calibration_gap": 0.014316039544814085,
+    "enough_for_conclusions": true,
+    "auc": 0.7482900136798905,
+    "auc_ci95": [
+     0.6487041094747784,
+     0.8375696728468726
+    ],
+    "recall_25plus": 0.2647058823529412,
+    "specificity": 0.9534883720930233,
+    "calibration_gap_ci95": [
+     -0.0634813193846999,
+     0.08790690517921826
+    ]
+   },
+   "no regular exercise": {
+    "n": 121,
+    "n_bmi25": 62,
+    "observed": 0.512396694214876,
+    "mean_estimate": 0.49033683031982883,
+    "calibration_gap": -0.02205986389504716,
+    "enough_for_conclusions": true,
+    "auc": 0.7167851284855111,
+    "auc_ci95": [
+     0.626014055974309,
+     0.8019232093663912
+    ],
+    "recall_25plus": 0.5645161290322581,
+    "specificity": 0.6949152542372881,
+    "calibration_gap_ci95": [
+     -0.10222049281600973,
+     0.059890990544485254
+    ]
+   },
+   "some regular exercise": {
+    "n": 213,
+    "n_bmi25": 75,
+    "observed": 0.352112676056338,
+    "mean_estimate": 0.36367017718343647,
+    "calibration_gap": 0.011557501127098468,
+    "enough_for_conclusions": true,
+    "auc": 0.6877294685990338,
+    "auc_ci95": [
+     0.6113643820742571,
+     0.7557008761857384
+    ],
+    "recall_25plus": 0.32,
+    "specificity": 0.8985507246376812,
+    "calibration_gap_ci95": [
+     -0.04790300774861401,
+     0.0707424683244911
+    ]
+   }
+  }
+ },
+ "B1_archetypes": {
+  "n": 16,
+  "rows": [
+   {
+    "SYNTHETIC": true,
+    "profile": "Student, active, no family history",
+    "age": 21,
+    "gender": "Female",
+    "family_history": "no",
+    "exercise": "4 to 5 days a week",
+    "height_cm": 162,
+    "weight_kg": 54.0,
+    "measured_bmi": 20.6,
+    "bmi_category": "Healthy weight",
+    "measured_bmi_25plus": false,
+    "estimate": 0.137,
+    "range_low": 0.086,
+    "range_high": 0.199,
+    "shown_as": "about 1 in 10",
+    "level": "lower",
+    "top_inputs": "Family history of overweight lowers; Age lowers; Gender lowers; Exercise per week lowers",
+    "guidance_to_look_at": 0,
+    "guidance_in_line": 7
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Student, inactive, high screen time, family history",
+    "age": 21,
+    "gender": "Female",
+    "family_history": "yes",
+    "exercise": "I don't exercise",
+    "height_cm": 160,
+    "weight_kg": 52.0,
+    "measured_bmi": 20.3,
+    "bmi_category": "Healthy weight",
+    "measured_bmi_25plus": false,
+    "estimate": 0.37,
+    "range_low": 0.266,
+    "range_high": 0.474,
+    "shown_as": "about 4 in 10",
+    "level": "similar",
+    "top_inputs": "Age lowers; Exercise per week raises; Gender lowers; Family history of overweight raises",
+    "guidance_to_look_at": 4,
+    "guidance_in_line": 3
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Young man, gym 4-5 days, high-calorie diet",
+    "age": 24,
+    "gender": "Male",
+    "family_history": "no",
+    "exercise": "4 to 5 days a week",
+    "height_cm": 178,
+    "weight_kg": 84.0,
+    "measured_bmi": 26.5,
+    "bmi_category": "Overweight",
+    "measured_bmi_25plus": true,
+    "estimate": 0.27,
+    "range_low": 0.183,
+    "range_high": 0.365,
+    "shown_as": "about 3 in 10",
+    "level": "lower",
+    "top_inputs": "Family history of overweight lowers; Gender raises; Exercise per week lowers; Age lowers",
+    "guidance_to_look_at": 3,
+    "guidance_in_line": 4
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Young man, inactive, family history",
+    "age": 26,
+    "gender": "Male",
+    "family_history": "yes",
+    "exercise": "I don't exercise",
+    "height_cm": 175,
+    "weight_kg": 92.0,
+    "measured_bmi": 30.0,
+    "bmi_category": "Obesity (level 1)",
+    "measured_bmi_25plus": true,
+    "estimate": 0.625,
+    "range_low": 0.529,
+    "range_high": 0.718,
+    "shown_as": "about 6 in 10",
+    "level": "higher",
+    "top_inputs": "Exercise per week raises; Family history of overweight raises; Gender raises; Age raises",
+    "guidance_to_look_at": 7,
+    "guidance_in_line": 1
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Office worker woman 30s, walks to work",
+    "age": 34,
+    "gender": "Female",
+    "family_history": "yes",
+    "exercise": "1 to 2 days a week",
+    "height_cm": 158,
+    "weight_kg": 63.0,
+    "measured_bmi": 25.2,
+    "bmi_category": "Overweight",
+    "measured_bmi_25plus": true,
+    "estimate": 0.558,
+    "range_low": 0.43,
+    "range_high": 0.699,
+    "shown_as": "about 6 in 10",
+    "level": "higher",
+    "top_inputs": "Age raises; Gender lowers; Family history of overweight raises; Exercise per week lowers",
+    "guidance_to_look_at": 0,
+    "guidance_in_line": 6
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Office worker man 30s, car, no exercise",
+    "age": 36,
+    "gender": "Male",
+    "family_history": "yes",
+    "exercise": "I don't exercise",
+    "height_cm": 174,
+    "weight_kg": 95.0,
+    "measured_bmi": 31.4,
+    "bmi_category": "Obesity (level 1)",
+    "measured_bmi_25plus": true,
+    "estimate": 0.821,
+    "range_low": 0.733,
+    "range_high": 0.896,
+    "shown_as": "about 8 in 10",
+    "level": "higher",
+    "top_inputs": "Age raises; Exercise per week raises; Family history of overweight raises; Gender raises",
+    "guidance_to_look_at": 7,
+    "guidance_in_line": 1
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Man 40s, started exercising, still heavy",
+    "age": 45,
+    "gender": "Male",
+    "family_history": "yes",
+    "exercise": "2 to 4 days a week",
+    "height_cm": 176,
+    "weight_kg": 102.0,
+    "measured_bmi": 32.9,
+    "bmi_category": "Obesity (level 1)",
+    "measured_bmi_25plus": true,
+    "estimate": 0.868,
+    "range_low": 0.747,
+    "range_high": 0.95,
+    "shown_as": "about 9 in 10",
+    "level": "higher",
+    "top_inputs": "Age raises; Family history of overweight raises; Gender raises; Exercise per week lowers",
+    "guidance_to_look_at": 0,
+    "guidance_in_line": 5
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Woman 40s, inactive, family history",
+    "age": 44,
+    "gender": "Female",
+    "family_history": "yes",
+    "exercise": "I don't exercise",
+    "height_cm": 160,
+    "weight_kg": 80.0,
+    "measured_bmi": 31.2,
+    "bmi_category": "Obesity (level 1)",
+    "measured_bmi_25plus": true,
+    "estimate": 0.857,
+    "range_low": 0.748,
+    "range_high": 0.945,
+    "shown_as": "about 9 in 10",
+    "level": "higher",
+    "top_inputs": "Age raises; Exercise per week raises; Gender lowers; Family history of overweight raises",
+    "guidance_to_look_at": 5,
+    "guidance_in_line": 2
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Woman 55, active, no family history",
+    "age": 55,
+    "gender": "Female",
+    "family_history": "no",
+    "exercise": "4 to 5 days a week",
+    "height_cm": 162,
+    "weight_kg": 60.0,
+    "measured_bmi": 22.9,
+    "bmi_category": "Healthy weight",
+    "measured_bmi_25plus": false,
+    "estimate": 0.831,
+    "range_low": 0.612,
+    "range_high": 0.96,
+    "shown_as": "about 8 in 10",
+    "level": "higher",
+    "top_inputs": "Age raises; Family history of overweight lowers; Gender lowers; Exercise per week lowers",
+    "guidance_to_look_at": 0,
+    "guidance_in_line": 8
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Man 55, inactive, family history",
+    "age": 55,
+    "gender": "Male",
+    "family_history": "yes",
+    "exercise": "I don't exercise",
+    "height_cm": 172,
+    "weight_kg": 98.0,
+    "measured_bmi": 33.1,
+    "bmi_category": "Obesity (level 1)",
+    "measured_bmi_25plus": true,
+    "estimate": 0.969,
+    "range_low": 0.91,
+    "range_high": 0.993,
+    "shown_as": "about 10 in 10",
+    "level": "higher",
+    "top_inputs": "Age raises; Exercise per week raises; Family history of overweight raises; Gender raises",
+    "guidance_to_look_at": 8,
+    "guidance_in_line": 0
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Man 61 (upper age limit), some exercise",
+    "age": 61,
+    "gender": "Male",
+    "family_history": "no",
+    "exercise": "1 to 2 days a week",
+    "height_cm": 170,
+    "weight_kg": 78.0,
+    "measured_bmi": 27.0,
+    "bmi_category": "Overweight",
+    "measured_bmi_25plus": true,
+    "estimate": 0.939,
+    "range_low": 0.799,
+    "range_high": 0.989,
+    "shown_as": "about 9 in 10",
+    "level": "higher",
+    "top_inputs": "Age raises; Family history of overweight lowers; Gender raises; Exercise per week lowers",
+    "guidance_to_look_at": 1,
+    "guidance_in_line": 4
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Woman 20 (lower age limit), underweight",
+    "age": 20,
+    "gender": "Female",
+    "family_history": "no",
+    "exercise": "I don't exercise",
+    "height_cm": 165,
+    "weight_kg": 48.0,
+    "measured_bmi": 17.6,
+    "bmi_category": "Underweight",
+    "measured_bmi_25plus": false,
+    "estimate": 0.199,
+    "range_low": 0.128,
+    "range_high": 0.294,
+    "shown_as": "about 2 in 10",
+    "level": "lower",
+    "top_inputs": "Age lowers; Family history of overweight lowers; Exercise per week raises; Gender lowers",
+    "guidance_to_look_at": 4,
+    "guidance_in_line": 3
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Healthy habits but obese (conflicting)",
+    "age": 30,
+    "gender": "Male",
+    "family_history": "yes",
+    "exercise": "4 to 5 days a week",
+    "height_cm": 172,
+    "weight_kg": 104.0,
+    "measured_bmi": 35.2,
+    "bmi_category": "Obesity (level 2)",
+    "measured_bmi_25plus": true,
+    "estimate": 0.591,
+    "range_low": 0.487,
+    "range_high": 0.697,
+    "shown_as": "about 6 in 10",
+    "level": "higher",
+    "top_inputs": "Age raises; Family history of overweight raises; Gender raises; Exercise per week lowers",
+    "guidance_to_look_at": 0,
+    "guidance_in_line": 8
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Poor habits but healthy weight (conflicting)",
+    "age": 23,
+    "gender": "Female",
+    "family_history": "no",
+    "exercise": "I don't exercise",
+    "height_cm": 165,
+    "weight_kg": 55.0,
+    "measured_bmi": 20.2,
+    "bmi_category": "Healthy weight",
+    "measured_bmi_25plus": false,
+    "estimate": 0.252,
+    "range_low": 0.174,
+    "range_high": 0.356,
+    "shown_as": "about 3 in 10",
+    "level": "lower",
+    "top_inputs": "Family history of overweight lowers; Exercise per week raises; Gender lowers; Age lowers",
+    "guidance_to_look_at": 8,
+    "guidance_in_line": 0
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Muscular man, high BMI, very active",
+    "age": 28,
+    "gender": "Male",
+    "family_history": "no",
+    "exercise": "4 to 5 days a week",
+    "height_cm": 180,
+    "weight_kg": 98.0,
+    "measured_bmi": 30.2,
+    "bmi_category": "Obesity (level 1)",
+    "measured_bmi_25plus": true,
+    "estimate": 0.357,
+    "range_low": 0.251,
+    "range_high": 0.477,
+    "shown_as": "about 4 in 10",
+    "level": "similar",
+    "top_inputs": "Family history of overweight lowers; Gender raises; Age raises; Exercise per week lowers",
+    "guidance_to_look_at": 0,
+    "guidance_in_line": 8
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Borderline BMI 24.9 woman",
+    "age": 29,
+    "gender": "Female",
+    "family_history": "yes",
+    "exercise": "1 to 2 days a week",
+    "height_cm": 160,
+    "weight_kg": 63.7,
+    "measured_bmi": 24.9,
+    "bmi_category": "Healthy weight",
+    "measured_bmi_25plus": false,
+    "estimate": 0.432,
+    "range_low": 0.327,
+    "range_high": 0.55,
+    "shown_as": "about 4 in 10",
+    "level": "similar",
+    "top_inputs": "Age raises; Gender lowers; Family history of overweight raises; Exercise per week lowers",
+    "guidance_to_look_at": 2,
+    "guidance_in_line": 3
+   }
+  ],
+  "level_vs_measured_disagreements": [
+   "Young man, gym 4-5 days, high-calorie diet",
+   "Woman 55, active, no family history"
+  ]
+ },
+ "B2_interactions": {
+  "estimate_rises_with_age_in_every_group": true,
+  "family_history_raises_estimate_everywhere": true,
+  "male_higher_than_female_everywhere": true,
+  "no_exercise_raises_estimate_everywhere": true,
+  "effect_points": {
+   "exercise": [
+    1.212417263307397,
+    13.519226268740608
+   ],
+   "family_history": [
+    1.8813999829725425,
+    18.721369963259804
+   ],
+   "male_vs_female": [
+    1.1997137856233353,
+    13.411262018956588
+   ],
+   "age_20_to_61": [
+    50.62817396710071,
+    77.44369063746605
+   ]
+  },
+  "estimate_span": [
+   0.1258254776577712,
+   0.9827824957434277
+  ],
+  "mean_range_width_points_by_age": {
+   "20": 18.212804525558646,
+   "25": 19.20772369616642,
+   "30": 22.705625145607925,
+   "35": 26.449924791660255,
+   "40": 28.10854426127346,
+   "45": 26.566029399084005,
+   "50": 23.270695778841322,
+   "55": 19.1349860643938,
+   "61": 14.362229812541335
+  },
+  "exercise_levels_1_to_3_identical": true
+ },
+ "B3_non_model_answers": {
+  "pairs": 2000,
+  "max_estimate_difference": 0.0,
+  "guidance_differed_in": 1999
+ },
+ "B4_invalid_inputs": {
+  "age 19 (below range)": "rejected (ValueError)",
+  "age 62 (above range)": "rejected (ValueError)",
+  "age 20.5 (non-integer)": "ACCEPTED",
+  "age as text": "rejected (ValueError)",
+  "age NaN": "rejected (ValueError)",
+  "age missing": "rejected (ValueError)",
+  "gender code 2": "rejected (SchemaError)",
+  "exercise code 4": "rejected (SchemaError)",
+  "exercise -1": "rejected (SchemaError)",
+  "exercise as bool": "rejected (ValueError)",
+  "family history missing": "rejected (SchemaError)",
+  "habit code out of range (tue=5)": "rejected (SchemaError)"
+ },
+ "B4_boundaries": {
+  "age20": 0.19894702223215094,
+  "age61": 0.9827824957434277,
+  "age20_5": 0.20711259104967406
+ },
+ "B5_bmi": {
+  "categories": {
+   "BMI 18.49": "Underweight",
+   "BMI 18.5": "Healthy weight",
+   "BMI 24.99": "Healthy weight",
+   "BMI 25.0": "Overweight",
+   "BMI 29.99": "Overweight",
+   "BMI 30.0": "Obesity (level 1)",
+   "BMI 34.99": "Obesity (level 1)",
+   "BMI 35": "Obesity (level 2)",
+   "BMI 40": "Obesity (level 3)"
+  },
+  "invalid": {
+   "height 119 cm": "rejected",
+   "height 231 cm": "rejected",
+   "weight 24 kg": "rejected",
+   "weight 351 kg": "rejected",
+   "height 0": "rejected",
+   "weight NaN": "rejected"
+  }
+ },
+ "B6_explanations": {
+  "profiles": 144,
+  "activity_direction_mismatches": 0,
+  "max_sum_error_log_odds": 6.217248937900877e-15
+ },
+ "B7_uae_population": {
+  "central (FH 50%, no exercise 50%)": {
+   "mean_estimate": 0.6177260010513024,
+   "men": 0.6671758694326166,
+   "women": 0.5691971327943874,
+   "levels": {
+    "higher": 0.6515,
+    "similar": 0.23965,
+    "lower": 0.10885
+   }
+  },
+  "FH 30%": {
+   "mean_estimate": 0.5895973244035767,
+   "men": 0.6399864716689275,
+   "women": 0.5401466712620504,
+   "levels": {
+    "higher": 0.6008,
+    "similar": 0.25925,
+    "lower": 0.13995
+   }
+  },
+  "FH 70%": {
+   "mean_estimate": 0.6462960349379427,
+   "men": 0.6949679014334812,
+   "women": 0.598530678339488,
+   "levels": {
+    "higher": 0.7025,
+    "similar": 0.22115,
+    "lower": 0.07635
+   }
+  },
+  "no exercise 30%": {
+   "mean_estimate": 0.5972713107994878,
+   "men": 0.6475410465042526,
+   "women": 0.547937845187104,
+   "levels": {
+    "higher": 0.61635,
+    "similar": 0.25175,
+    "lower": 0.1319
+   }
+  },
+  "no exercise 70%": {
+   "mean_estimate": 0.6378388387606173,
+   "men": 0.68660070852829,
+   "women": 0.5899851551942844,
+   "levels": {
+    "higher": 0.68775,
+    "similar": 0.227,
+    "lower": 0.08525
+   }
+  },
+  "published_UAE_BMI25": {
+   "men": 0.707,
+   "women": 0.711,
+   "population": "Emirati nationals aged 18-69, measured",
+   "source": "UAE National Health Survey 2017-18 (WHO STEPS), via World Obesity Observatory"
+  }
+ },
+ "C_dashboard": {
+  "profiles": 16,
+  "all_ok": true,
+  "failures": [],
+  "rows": [
+   {
+    "SYNTHETIC": true,
+    "profile": "Student, active, no family history",
+    "exceptions": 0,
+    "displayed_headline": "About 1 in 10",
+    "expected_headline": "About 1 in 10",
+    "saved_probability": 0.13735380832529787,
+    "model_probability": 0.13735380832529787,
+    "displayed_range": "likely range 1 to 2 in 10",
+    "expected_range": "likely range 1 to 2 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Student, inactive, high screen time, family history",
+    "exceptions": 0,
+    "displayed_headline": "About 4 in 10",
+    "expected_headline": "About 4 in 10",
+    "saved_probability": 0.3695489078199788,
+    "model_probability": 0.3695489078199788,
+    "displayed_range": "likely range 3 to 5 in 10",
+    "expected_range": "likely range 3 to 5 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Young man, gym 4-5 days, high-calorie diet",
+    "exceptions": 0,
+    "displayed_headline": "About 3 in 10",
+    "expected_headline": "About 3 in 10",
+    "saved_probability": 0.27020169655237203,
+    "model_probability": 0.27020169655237203,
+    "displayed_range": "likely range 2 to 4 in 10",
+    "expected_range": "likely range 2 to 4 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Young man, inactive, family history",
+    "exceptions": 0,
+    "displayed_headline": "About 6 in 10",
+    "expected_headline": "About 6 in 10",
+    "saved_probability": 0.6251748926111573,
+    "model_probability": 0.6251748926111573,
+    "displayed_range": "likely range 5 to 7 in 10",
+    "expected_range": "likely range 5 to 7 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Office worker woman 30s, walks to work",
+    "exceptions": 0,
+    "displayed_headline": "About 6 in 10",
+    "expected_headline": "About 6 in 10",
+    "saved_probability": 0.5578813177841876,
+    "model_probability": 0.5578813177841876,
+    "displayed_range": "likely range 4 to 7 in 10",
+    "expected_range": "likely range 4 to 7 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Office worker man 30s, car, no exercise",
+    "exceptions": 0,
+    "displayed_headline": "About 8 in 10",
+    "expected_headline": "About 8 in 10",
+    "saved_probability": 0.8206811066438654,
+    "model_probability": 0.8206811066438654,
+    "displayed_range": "likely range 7 to 9 in 10",
+    "expected_range": "likely range 7 to 9 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Man 40s, started exercising, still heavy",
+    "exceptions": 0,
+    "displayed_headline": "About 9 in 10",
+    "expected_headline": "About 9 in 10",
+    "saved_probability": 0.8680619350704971,
+    "model_probability": 0.8680619350704971,
+    "displayed_range": "likely range 7 to 9 in 10",
+    "expected_range": "likely range 7 to 9 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Woman 40s, inactive, family history",
+    "exceptions": 0,
+    "displayed_headline": "About 9 in 10",
+    "expected_headline": "About 9 in 10",
+    "saved_probability": 0.8566156474712912,
+    "model_probability": 0.8566156474712912,
+    "displayed_range": "likely range 7 to 9 in 10",
+    "expected_range": "likely range 7 to 9 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Woman 55, active, no family history",
+    "exceptions": 0,
+    "displayed_headline": "About 8 in 10",
+    "expected_headline": "About 8 in 10",
+    "saved_probability": 0.831249006995561,
+    "model_probability": 0.831249006995561,
+    "displayed_range": "likely range 6 in 10 or more",
+    "expected_range": "likely range 6 in 10 or more",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Man 55, inactive, family history",
+    "exceptions": 0,
+    "displayed_headline": "More than 9 in 10",
+    "expected_headline": "More than 9 in 10",
+    "saved_probability": 0.968896067668569,
+    "model_probability": 0.968896067668569,
+    "displayed_range": "likely range 9 in 10 or more",
+    "expected_range": "likely range 9 in 10 or more",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Man 61 (upper age limit), some exercise",
+    "exceptions": 0,
+    "displayed_headline": "About 9 in 10",
+    "expected_headline": "About 9 in 10",
+    "saved_probability": 0.9394126816444409,
+    "model_probability": 0.9394126816444409,
+    "displayed_range": "likely range 8 in 10 or more",
+    "expected_range": "likely range 8 in 10 or more",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Woman 20 (lower age limit), underweight",
+    "exceptions": 0,
+    "displayed_headline": "About 2 in 10",
+    "expected_headline": "About 2 in 10",
+    "saved_probability": 0.19894702223215094,
+    "model_probability": 0.19894702223215094,
+    "displayed_range": "likely range 1 to 3 in 10",
+    "expected_range": "likely range 1 to 3 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Healthy habits but obese (conflicting)",
+    "exceptions": 0,
+    "displayed_headline": "About 6 in 10",
+    "expected_headline": "About 6 in 10",
+    "saved_probability": 0.5914191112029021,
+    "model_probability": 0.5914191112029021,
+    "displayed_range": "likely range 5 to 7 in 10",
+    "expected_range": "likely range 5 to 7 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Poor habits but healthy weight (conflicting)",
+    "exceptions": 0,
+    "displayed_headline": "About 3 in 10",
+    "expected_headline": "About 3 in 10",
+    "saved_probability": 0.25160520524691854,
+    "model_probability": 0.25160520524691854,
+    "displayed_range": "likely range 2 to 4 in 10",
+    "expected_range": "likely range 2 to 4 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Muscular man, high BMI, very active",
+    "exceptions": 0,
+    "displayed_headline": "About 4 in 10",
+    "expected_headline": "About 4 in 10",
+    "saved_probability": 0.3566714037718241,
+    "model_probability": 0.3566714037718241,
+    "displayed_range": "likely range 3 to 5 in 10",
+    "expected_range": "likely range 3 to 5 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   },
+   {
+    "SYNTHETIC": true,
+    "profile": "Borderline BMI 24.9 woman",
+    "exceptions": 0,
+    "displayed_headline": "About 4 in 10",
+    "expected_headline": "About 4 in 10",
+    "saved_probability": 0.43238411276586575,
+    "model_probability": 0.43238411276586575,
+    "displayed_range": "likely range 3 to 6 in 10",
+    "expected_range": "likely range 3 to 6 in 10",
+    "explanation_matches": true,
+    "guidance_shown": true,
+    "number_ok": true,
+    "saved_ok": true,
+    "range_ok": true
+   }
+  ]
+ }
+}

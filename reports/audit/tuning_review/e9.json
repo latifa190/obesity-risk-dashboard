@@ -1,0 +1,221 @@
+{
+ "n": 334,
+ "prevalence": 0.4101796407185629,
+ "methods": {
+  "A untuned LR (previous model)": {
+   "auc": 0.7082218681685132,
+   "brier": 0.20950695414298318,
+   "log_loss": 0.6071870667662991,
+   "ece": 0.05902323236056402,
+   "cal_slope": 0.9044832497505917,
+   "cal_in_large": 0.0008886319384832531,
+   "mean_pred": 0.40996524563028275,
+   "bal_acc": 0.6287339286375931,
+   "sens": 0.43868613138686124,
+   "spec": 0.818781725888325,
+   "acc": 0.6628742514970061,
+   "auc_sd_repeats": 0.0069540999240984055
+  },
+  "B member tuned (AUC, incl. balanced)": {
+   "auc": 0.6875023157582719,
+   "brier": 0.22016311090264207,
+   "log_loss": 0.6319834410923144,
+   "ece": 0.0787831307976815,
+   "cal_slope": 1.3942141366099452,
+   "cal_in_large": -0.16723817682678974,
+   "mean_pred": 0.45123381108267696,
+   "bal_acc": 0.6223387305939456,
+   "sens": 0.4233576642335766,
+   "spec": 0.8213197969543149,
+   "acc": 0.6580838323353294,
+   "auc_sd_repeats": 0.011244971174738966,
+   "distinct_param_sets": 12,
+   "most_common": [
+    [
+     "{\"classifier__C\": 0.01, \"classifier__class_weight\": null, \"classifier__l1_ratio\": 0.0, \"classifier__solver\": \"lbfgs\"}",
+     16
+    ],
+    [
+     "{\"classifier__C\": 0.01, \"classifier__class_weight\": \"balanced\", \"classifier__l1_ratio\": 0.0, \"classifier__solver\": \"lbfgs\"}",
+     12
+    ]
+   ]
+  },
+  "C member grid, no class weight": {
+   "auc": 0.6984197265552632,
+   "brier": 0.2179163582582475,
+   "log_loss": 0.6270605280882313,
+   "ece": 0.06834892871967027,
+   "cal_slope": 1.666748551709441,
+   "cal_in_large": -0.006699392291359985,
+   "mean_pred": 0.4118108677319613,
+   "bal_acc": 0.6002352810404238,
+   "sens": 0.28321167883211684,
+   "spec": 0.9172588832487308,
+   "acc": 0.6571856287425151,
+   "auc_sd_repeats": 0.012046827346903531,
+   "distinct_param_sets": 7,
+   "most_common": [
+    [
+     "{\"classifier__C\": 0.01, \"classifier__class_weight\": null, \"classifier__l1_ratio\": 0.0, \"classifier__solver\": \"lbfgs\"}",
+     31
+    ],
+    [
+     "{\"classifier__C\": 0.1, \"classifier__class_weight\": null, \"classifier__l1_ratio\": 0.0, \"classifier__solver\": \"lbfgs\"}",
+     8
+    ]
+   ]
+  },
+  "D C tuned on log loss, no weight": {
+   "auc": 0.7092445070213791,
+   "brier": 0.20910231757270972,
+   "log_loss": 0.6065050473185255,
+   "ece": 0.054032295833394695,
+   "cal_slope": 1.017665083808342,
+   "cal_in_large": 0.0012107220277246477,
+   "mean_pred": 0.4098873951991135,
+   "bal_acc": 0.6258271888547186,
+   "sens": 0.4145985401459854,
+   "spec": 0.8370558375634518,
+   "acc": 0.6637724550898204,
+   "auc_sd_repeats": 0.0073628246209866445,
+   "distinct_param_sets": 3,
+   "most_common": [
+    [
+     "{\"classifier__C\": 0.3}",
+     33
+    ],
+    [
+     "{\"classifier__C\": 0.1}",
+     16
+    ]
+   ]
+  },
+  "E demographics only (3 inputs)": {
+   "auc": 0.7080106710141169,
+   "brier": 0.2103084421261348,
+   "log_loss": 0.6102190805980594,
+   "ece": 0.06546032032687303,
+   "cal_slope": 0.9225106439408993,
+   "cal_in_large": 0.0011159083905609435,
+   "mean_pred": 0.4099102017715695,
+   "bal_acc": 0.6304438845455557,
+   "sens": 0.41824817518248175,
+   "spec": 0.8426395939086294,
+   "acc": 0.668562874251497,
+   "auc_sd_repeats": 0.005956872136101088
+  },
+  "F prevalence only": {
+   "auc": 0.5,
+   "brier": 0.24195770614955864,
+   "log_loss": 0.6769763677812752,
+   "ece": 0.007758757179586869,
+   "cal_slope": 0.1162187163461104,
+   "cal_in_large": 4.150735139873962e-06,
+   "mean_pred": 0.4101786365220256,
+   "bal_acc": 0.5,
+   "sens": 0.0,
+   "spec": 1.0,
+   "acc": 0.5898203592814372,
+   "auc_sd_repeats": 0.0
+  }
+ },
+ "tests_vs_A": [
+  {
+   "model": "B member tuned (AUC, incl. balanced)",
+   "key": "auc",
+   "diff_vs_A": 0.0004782254782254891,
+   "p": 0.9587079193690651
+  },
+  {
+   "model": "B member tuned (AUC, incl. balanced)",
+   "key": "brier",
+   "diff_vs_A": 0.010654723254849537,
+   "p": 0.11525092777049294
+  },
+  {
+   "model": "B member tuned (AUC, incl. balanced)",
+   "key": "log_loss",
+   "diff_vs_A": 0.024791045393446513,
+   "p": 0.13778913206348187
+  },
+  {
+   "model": "C member grid, no class weight",
+   "key": "auc",
+   "diff_vs_A": 0.0013435761769095133,
+   "p": 0.8735427126908016
+  },
+  {
+   "model": "C member grid, no class weight",
+   "key": "brier",
+   "diff_vs_A": 0.008409913143922056,
+   "p": 0.1915568806982207
+  },
+  {
+   "model": "C member grid, no class weight",
+   "key": "log_loss",
+   "diff_vs_A": 0.019873930130062445,
+   "p": 0.20608517537880014
+  },
+  {
+   "model": "D C tuned on log loss, no weight",
+   "key": "auc",
+   "diff_vs_A": 0.0005472798806132029,
+   "p": 0.804589095222098
+  },
+  {
+   "model": "D C tuned on log loss, no weight",
+   "key": "brier",
+   "diff_vs_A": -0.00040491917753012195,
+   "p": 0.7868395551572854
+  },
+  {
+   "model": "D C tuned on log loss, no weight",
+   "key": "log_loss",
+   "diff_vs_A": -0.0006842337681989385,
+   "p": 0.8715193117128782
+  },
+  {
+   "model": "E demographics only (3 inputs)",
+   "key": "auc",
+   "diff_vs_A": 0.0018626034459367769,
+   "p": 0.8484466282567553
+  },
+  {
+   "model": "E demographics only (3 inputs)",
+   "key": "brier",
+   "diff_vs_A": 0.0007912004068439283,
+   "p": 0.7534810606475721
+  },
+  {
+   "model": "E demographics only (3 inputs)",
+   "key": "log_loss",
+   "diff_vs_A": 0.003008543369346941,
+   "p": 0.5994643224196012
+  },
+  {
+   "model": "F prevalence only",
+   "key": "auc",
+   "diff_vs_A": -0.21234435626102294,
+   "p": 4.5434276976210165e-10
+  },
+  {
+   "model": "F prevalence only",
+   "key": "brier",
+   "diff_vs_A": 0.03244188354827664,
+   "p": 0.0010930589673513512
+  },
+  {
+   "model": "F prevalence only",
+   "key": "log_loss",
+   "diff_vs_A": 0.06976796844953165,
+   "p": 0.002943272365942406
+  }
+ ],
+ "shipped_model": {
+  "params": "{'C': 0.1, 'class_weight': 'balanced', 'dual': False, 'fit_intercept': True, 'intercept_scaling': 1, 'l1_ratio': 0.0, 'max_iter': 2000, 'n_jobs': None, 'penalty': 'deprecated', 'random_state': 42, 'solver': 'lbfgs', 'tol': 0.0001, 'verbose': 0, 'warm_start': False}",
+  "mean_pred_on_training": 0.4878031828451974,
+  "share_shown_as_25plus": 0.45209580838323354,
+  "actual_prevalence": 0.4101796407185629
+ }
+}

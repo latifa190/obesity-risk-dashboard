@@ -89,3 +89,12 @@ alter table physician_access_events enable row level security;
 
 -- Automatic Watch upload (phone link code + upload history): see sql/phone_upload.sql,
 -- which creates phone_upload_tokens and phone_uploads with row-level security.
+
+-- Questionnaire answers are saved once and never updated (see sql/questionnaire_lock.sql).
+create or replace function profiles_no_update() returns trigger language plpgsql as $$
+begin
+  raise exception 'questionnaire already saved; answers cannot be changed' using errcode = 'check_violation';
+end $$;
+drop trigger if exists profiles_no_update on profiles;
+create trigger profiles_no_update before update on profiles
+  for each row execute function profiles_no_update();

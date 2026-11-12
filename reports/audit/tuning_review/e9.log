@@ -1,0 +1,19 @@
+A untuned LR (previous model)            AUC=0.708±0.007 Brier=0.2095 LL=0.6072 ECE=0.059 slope=0.90 mean_p=0.41 (prev 0.41) balAcc=0.629 sens=0.44 spec=0.82
+B member tuned (AUC, incl. balanced)     AUC=0.688±0.011 Brier=0.2202 LL=0.6320 ECE=0.079 slope=1.39 mean_p=0.45 (prev 0.41) balAcc=0.622 sens=0.42 spec=0.82 params:12 sets
+C member grid, no class weight           AUC=0.698±0.012 Brier=0.2179 LL=0.6271 ECE=0.068 slope=1.67 mean_p=0.41 (prev 0.41) balAcc=0.600 sens=0.28 spec=0.92 params:7 sets
+D C tuned on log loss, no weight         AUC=0.709±0.007 Brier=0.2091 LL=0.6065 ECE=0.054 slope=1.02 mean_p=0.41 (prev 0.41) balAcc=0.626 sens=0.41 spec=0.84 params:3 sets
+E demographics only (3 inputs)           AUC=0.708±0.006 Brier=0.2103 LL=0.6102 ECE=0.065 slope=0.92 mean_p=0.41 (prev 0.41) balAcc=0.630 sens=0.42 spec=0.84
+F prevalence only                        AUC=0.500±0.000 Brier=0.2420 LL=0.6770 ECE=0.008 slope=0.12 mean_p=0.41 (prev 0.41) balAcc=0.500 sens=0.00 spec=1.00
+  B member tuned (AUC, incl. balance auc      vs A: +0.0005 (corrected p=0.959)
+  B member tuned (AUC, incl. balance brier    vs A: +0.0107 (corrected p=0.115)
+  B member tuned (AUC, incl. balance log_loss vs A: +0.0248 (corrected p=0.138)
+  C member grid, no class weight     auc      vs A: +0.0013 (corrected p=0.874)
+  C member grid, no class weight     brier    vs A: +0.0084 (corrected p=0.192)
+  C member grid, no class weight     log_loss vs A: +0.0199 (corrected p=0.206)
+  D C tuned on log loss, no weight   auc      vs A: +0.0005 (corrected p=0.805)
+  D C tuned on log loss, no weight   brier    vs A: -0.0004 (corrected p=0.787)
+  D C tuned on log loss, no weight   log_loss vs A: -0.0007 (corrected p=0.872)
+  E demographics only (3 inputs)     auc      vs A: +0.0019 (corrected p=0.848)
+  E demographics only (3 inputs)     brier    vs A: +0.0008 (corrected p=0.753)
+  E demographics only (3 inputs)     log_loss vs A: +0.0030 (corrected p=0.599)
+shipped model: mean predicted 0.488 vs actual 0.41 | share labelled BMI 25+: 0.45

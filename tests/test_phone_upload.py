@@ -210,3 +210,26 @@ def test_public_key_cannot_read_tables(pg_engine):
         for t in ("users", "activity_days", "assessments", "phone_upload_tokens",
                   "phone_uploads"):
             assert c.execute(text(f"select count(*) from {t}")).scalar_one() == 0
+
+
+def test_postgres_refuses_questionnaire_updates(pg_engine):
+    """Supabase: the trigger created by init_db (and sql/questionnaire_lock.sql) blocks UPDATE."""
+    from sqlalchemy.exc import SQLAlchemyError
+    s = storage.UserStore(pg_engine, "google:lock"); s.ensure_user()
+    answers = {"age": 30, "gender": 0, "family_history": 1, "favc": 1, "fcvc": 2, "ncp": 3, "caec": 1,
+               "smoke": 0, "ch2o": 2, "scc": 0, "calc": 0, "mtrans": 0, "tue": 2, "usual_activity_level": 1}
+    s.save_profile(answers)
+    with pytest.raises(storage.ProfileLockedError):
+        s.save_profile({**answers, "tue": 0})
+    with pytest.raises(SQLAlchemyError, match="already saved"):
+        with pg_engine.begin() as c:
+            c.execute(text("update profiles set tue = 0 where user_id = 'google:lock'"))
+    raw = pg_engine.raw_connection()            # the migration file runs cleanly on top of init_db
+    try:
+        raw.cursor().execute((Path(__file__).resolve().parents[1] / "sql" / "questionnaire_lock.sql").read_text())
+        raw.commit()
+    finally:
+        raw.close()
+    assert s.get_profile()["tue"] == 2
+    s.delete_account()
+    assert s.get_profile() is None

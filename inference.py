@@ -1,75 +1,37 @@
-"""
-inference.py — loads the frozen model and turns a feature vector into a
-prediction. Never retrains anything.
-"""
-from __future__ import annotations
-
+"""Production entrypoint for the provisional binary survey association model."""
 from pathlib import Path
-
 import joblib
-import pandas as pd
-
-import schema
-
-DEFAULT_MODEL_PATH = Path(__file__).parent / "models" / "model.pkl"
-
-# Fixed confidence rule (documented in the report):
-#   top probability >= 0.60 -> "High", >= 0.40 -> "Moderate", otherwise "Low".
-HIGH, MODERATE = 0.60, 0.40
-
+import binary_model
 
 class ModelLoadError(RuntimeError):
-    """The model file is missing, corrupt, or doesn't match schema.py."""
+    pass
 
+# binary-research-1: first tuned release (class-weighted); binary-research-2: calibration-safe tuning.
+SUPPORTED_VERSIONS = {"binary-research-1", "binary-research-2", "binary-research-3"}
 
-def load_model(path: str | Path = DEFAULT_MODEL_PATH) -> dict:
-    """Load the model bundle. In the app this is wrapped with
-    st.cache_resource so it runs once per app lifetime, not per request.
-    Raises ModelLoadError (caught by app.py) instead of crashing."""
-    path = Path(path)
-    if not path.exists():
-        raise ModelLoadError(f"Model file not found at {path}")
+def load_model(path=None):
+    path = Path(path or binary_model.MODEL)
     try:
         bundle = joblib.load(path)
-    except Exception as e:  # unpickling / version problems
-        raise ModelLoadError(f"Model file could not be loaded: {e}") from e
-    if not isinstance(bundle, dict) or "model" not in bundle:
-        raise ModelLoadError("Model file has an unexpected format")
-    if bundle.get("feature_order") != schema.FEATURE_ORDER:
-        raise ModelLoadError("Model was trained with a different feature schema")
-    # The forest was trained with n_jobs=-1. Multi-threaded prediction sums the
-    # trees in a varying order, so probabilities can differ in the last decimal
-    # between calls. One thread makes predictions bit-for-bit repeatable (and a
-    # single-row prediction gains nothing from threads on Streamlit Cloud).
-    for cc in getattr(bundle["model"], "calibrated_classifiers_", []):
-        est = getattr(cc, "estimator", None)
-        if hasattr(est, "named_steps") and "rf" in est.named_steps:
-            est.named_steps["rf"].n_jobs = 1
-    return bundle
+        if bundle.get("version") not in SUPPORTED_VERSIONS or bundle.get("features") != binary_model.FEATURES:
+            raise ValueError("Incorrect model version or features")
+        return bundle
+    except Exception as exc:
+        raise ModelLoadError(f"Could not load binary model: {exc}") from exc
 
-
-def _frame(feature_vector: list[float]) -> pd.DataFrame:
-    if len(feature_vector) != len(schema.FEATURE_ORDER):
-        raise ValueError(f"Expected {len(schema.FEATURE_ORDER)} features, "
-                         f"got {len(feature_vector)}")
-    return pd.DataFrame([feature_vector], columns=schema.FEATURE_ORDER)
-
-
-def confidence_label(top_probability: float) -> str:
-    if top_probability >= HIGH:
-        return "High"
-    if top_probability >= MODERATE:
-        return "Moderate"
-    return "Low"
-
-
-def predict(bundle: dict, feature_vector: list[float]) -> dict:
-    """Returns {probabilities: {label: p} in CATEGORY_LABELS order,
-    predicted_class: str, confidence: str}."""
-    model = bundle["model"]
-    proba = model.predict_proba(_frame(feature_vector))[0]
-    by_class = dict(zip(model.classes_, proba))
-    probs = {c: float(by_class.get(c, 0.0)) for c in schema.CATEGORY_LABELS}
-    predicted = max(probs, key=probs.get)
-    return {"probabilities": probs, "predicted_class": predicted,
-            "confidence": confidence_label(probs[predicted])}
+def predict(bundle, vector):
+    import schema
+    if len(vector) != len(schema.FEATURE_ORDER):
+        raise ValueError("Invalid feature vector")
+    answers = dict(zip(schema.FEATURE_ORDER, vector))
+    result = binary_model.predict(bundle, answers['age'],
+        schema.OPTIONS['gender'][int(answers['gender'])],
+        'yes' if int(answers['family_history']) == 1 else 'no', int(answers['faf']))
+    p = result['probability_bmi_25_plus']
+    probs = {'BMI_below_25': 1-p, 'BMI_25_plus': p}
+    predicted = 'BMI_25_plus' if p >= 0.5 else 'BMI_below_25'
+    interval = binary_model.predict_interval(bundle, answers['age'],
+        schema.OPTIONS['gender'][int(answers['gender'])],
+        'yes' if int(answers['family_history']) == 1 else 'no', int(answers['faf']))
+    return {'predicted_class':predicted, 'probabilities':probs, 'interval': interval,
+            'confidence':'Moderate', 'probability_bmi_25_plus':p}

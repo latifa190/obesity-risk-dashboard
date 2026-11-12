@@ -33,19 +33,32 @@ def test_login_profile_and_assessment_flow(app):
     for box in sb:
         box.select_index(1)
     next(b for b in at.button if b.label == "Save my answers").click().run()
+    assert not at.exception                                   # not saved without the confirmation tick
+    assert any("tick the box" in w.value for w in at.warning)
+    at.checkbox[0].check()
+    next(b for b in at.button if b.label == "Save my answers").click().run()
     assert not at.exception
-    assert any("Your answers are saved" in s.value for s in at.success)
+    assert any("Your questionnaire is saved" in s.value for s in at.success)
+    assert not any(b.label == "Save my answers" for b in at.button)       # read-only from now on
+    assert len(at.table) == 1 and "23" in at.table[0].value.to_string()
 
     at.switch_page("app_pages/assessment.py").run()
     btn = next(b for b in at.button if b.label in ("Get my assessment", "Update my assessment"))
     assert not btn.disabled
     btn.click().run()
     assert not at.exception
-    assert any("What this means" in m.value for m in at.markdown)
+    assert any("Survey-based BMI threshold estimate" in m.value for m in at.markdown)
+    assert any("the average adult in the survey" in m.value for m in at.markdown)
 
     # what-if: change activity, nothing new saved
-    at.selectbox(key="wi_faf").select_index(3).run()
+    assert any("likely range" in m.value.lower() for m in at.markdown)          # a range, not a bare number
+    assert any("General guidance on your habits" in h.value for h in at.subheader)
+    assert any("not** a prediction" in c.value for c in at.caption)
+    radio = at.radio(key="wi_active")
+    other = next(o for o in radio.options if o != radio.value)
+    radio.set_value(other).run()
     assert not at.exception
+    assert any("With the other option" in i.value for i in at.info)
     at.switch_page("app_pages/history.py").run()
     assert not at.exception
     assert len(at.table) == 1 and len(at.table[0].value) == 1
@@ -199,15 +212,91 @@ def test_weight_page_and_status_panel(app, tmp_path):
     assert "Obesity (level 1)" in labels and "57–76 kg" in labels                 # BMI 32.7, healthy range
     assert any("going down" in x.value for x in at.success)                        # 0.5 kg/week loss detected
 
-    # assessment shows habits (healthy) beside measured status (obese): 'right direction'
+    # the assessment shows the model estimate and, separately, the measured BMI (never mixed)
     at.switch_page("app_pages/assessment.py").run()
     next(b for b in at.button if b.label in ("Get my assessment", "Update my assessment")).click().run()
     assert not at.exception
     body = " ".join(m.value for m in at.markdown)
-    assert "Your habits most resemble" in body and "Where you are now" in body
-    assert any("Heading in the right direction" in x.value for x in at.success)
+    assert "people like you have BMI ≥ 25" in body
+    # measured BMI is kept off the assessment page (only a link to the Weight & BMI page)
+    assert not any("32.7" in x.value for x in list(at.info) + list(at.markdown))
+    assert not any("separately recorded BMI" in x.value for x in list(at.info) + list(at.markdown))
+    # Home shows it as its own tile, separate from the model estimate
+    at.switch_page("app_pages/home.py").run()
+    assert not at.exception
+    home = " ".join(m.value for m in at.markdown)
+    assert "Measured BMI" in home and "32.7" in home
 
-    # under-20 users: page switched off
-    s.save_profile({**answers, "age": 17})
+    # under-20 users (only possible for profiles saved before the 20-61 rule): page switched off
+    with engine.begin() as c:
+        c.execute(storage.profiles.delete().where(storage.profiles.c.user_id == user))
+        c.execute(storage.profiles.insert().values(user_id=user, **{**answers, "age": 17}))
     at.switch_page("app_pages/weight.py").run()
     assert not at.exception and any("available from age 20" in i.value for i in at.info)
+
+
+def test_questionnaire_is_saved_once_and_survives_reload_and_relogin(app, tmp_path):
+    """Save once; a refresh, a log-out/log-in and a new session all show the original answers,
+    and nothing in the app can overwrite them."""
+    import storage
+    at = app.run()
+    at.button[0].click().run()
+    at.switch_page("app_pages/profile.py").run()
+    at.number_input[0].set_value(30)
+    for box in at.selectbox:
+        box.select_index(0)
+    at.checkbox[0].check()
+    next(b for b in at.button if b.label == "Save my answers").click().run()
+    assert not at.exception
+    engine = storage.make_engine(f"sqlite:///{tmp_path / 'app.db'}")
+    s = storage.UserStore(engine, "dev:test-user-a")
+    original = s.get_profile()
+    assert original["age"] == 30
+
+    at.run()                                                     # refresh
+    assert not any(b.label == "Save my answers" for b in at.button)
+    at.sidebar.button[0].click().run()                           # log out
+    at.button[0].click().run()                                   # log back in
+    at.switch_page("app_pages/profile.py").run()
+    assert not at.exception and not any(b.label == "Save my answers" for b in at.button)
+    assert any("Your questionnaire is saved" in x.value for x in at.success)
+
+    with pytest.raises(storage.ProfileLockedError):               # a repeated request changes nothing
+        s.save_profile({**{k: original[k] for k in storage.PROFILE_COLUMNS}, "age": 45})
+    assert s.get_profile() == original
+
+
+def test_old_seven_group_result_is_flagged_as_outdated(app, tmp_path):
+    """Users whose newest saved result predates the current model see a clear notice on Home."""
+    import schema
+    import storage
+    at = app.run()
+    at.button[0].click().run()
+    s = storage.UserStore(storage.make_engine(f"sqlite:///{tmp_path / 'app.db'}"), "dev:test-user-a")
+    snap = {"age": 30, "gender": 0, "family_history": 1, "favc": 1, "fcvc": 2, "ncp": 3, "caec": 1, "smoke": 0,
+            "ch2o": 2, "scc": 0, "calc": 0, "mtrans": 0, "tue": 2}
+    s.save_profile({**snap, "usual_activity_level": 1})
+    s.save_assessment({"activity_level_used": 1, "activity_source": "typed", "activity_days_used": 0,
+                       "predicted_class": "Overweight_Level_II",
+                       "probabilities": {c: (0.4 if c == "Overweight_Level_II" else 0.1) for c in schema.CATEGORY_LABELS},
+                       "confidence_label": "Moderate", "top_factors": [], "model_version": "1.0.0",
+                       "profile_snapshot": {**snap, "faf": 1}})
+    at.switch_page("app_pages/home.py").run()
+    assert not at.exception
+    assert any("earlier version of the model" in w.value for w in at.warning)
+
+
+def test_profile_saved_with_age_below_limit_does_not_crash(app, tmp_path):
+    """Profiles saved before the 20-61 rule (e.g. age 17) must still open on every page."""
+    import storage
+    at = app.run()
+    at.button[0].click().run()
+    engine = storage.make_engine(f"sqlite:///{tmp_path / 'app.db'}")
+    answers = {"age": 17, "gender": 1, "family_history": 1, "favc": 0, "fcvc": 3, "ncp": 3, "caec": 1,
+               "smoke": 0, "ch2o": 3, "scc": 1, "calc": 0, "mtrans": 4, "tue": 0, "usual_activity_level": 3}
+    with engine.begin() as c:                      # written directly: save_profile now refuses ages under 20
+        c.execute(storage.profiles.insert().values(user_id="dev:test-user-a", **answers))
+    for page in ("app_pages/home.py", "app_pages/profile.py", "app_pages/assessment.py", "app_pages/weight.py",
+                 "app_pages/history.py"):
+        at.switch_page(page).run()
+        assert not at.exception, page

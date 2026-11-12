@@ -16,8 +16,9 @@ st.write("Your Apple Watch can answer the questionnaire's exercise question for 
          "actually measured instead of a guess.")
 with st.expander("How your Watch data is used", expanded=True):
     st.markdown(
-        f"- The model has **one** question about activity: *on how many days a week do you "
-        f"exercise?* The Watch answers that same question; it does not add new questions.\n"
+        f"- The questionnaire has **one** question about activity: *on how many days a week do you "
+        f"exercise?* The Watch answers that same question; it does not add new questions. The "
+        f"estimate itself only uses whether you exercise on at least one day a week.\n"
         f"- A day counts as **worn** if the Watch recorded at least {activity.MIN_STEPS_WORN:,} "
         f"steps. Days below that are skipped, so a day you forgot the Watch isn't counted as a "
         f"day without exercise. That's the only thing steps are used for.\n"
@@ -26,7 +27,10 @@ with st.expander("How your Watch data is used", expanded=True):
         f"- Once you have **{activity.REQUIRED_DAYS} worn days** in the last "
         f"{activity.RECENT_WINDOW_DAYS} days, the app counts the exercise days in your most "
         f"recent {activity.REQUIRED_DAYS} and uses that instead of your questionnaire answer. "
-        f"Until then, your questionnaire answer is used.")
+        f"Until then, your questionnaire answer is used.\n"
+        f"- The Watch only counts exercise while it is worn, and Apple only counts minutes at a "
+        f"brisk-walk pace or faster. If that misses exercise you do, choose your own answer on the "
+        f"assessment page.")
 
 with st.expander("Expected file format"):
     st.code("date,steps,exercise_minutes\n2026-09-24,8432,35\n2026-09-25,10211,52", language="csv")

@@ -1,0 +1,46 @@
+{
+ "model_load_s": 0.9844818009999017,
+ "model_file_kb": 37.154296875,
+ "predict_with_range": {
+  "median_ms": 8.188146000009056,
+  "p95_ms": 11.119066999981442
+ },
+ "full_assessment_with_explanation": {
+  "median_ms": 12.83779099998128,
+  "p95_ms": 17.872178999937205
+ },
+ "page_render_server_side_sqlite": {
+  "home": {
+   "median_ms": 24.223713999958818,
+   "exceptions": 0
+  },
+  "profile": {
+   "median_ms": 19.92307900002288,
+   "exceptions": 0
+  },
+  "activity": {
+   "median_ms": 19.967858999962118,
+   "exceptions": 0
+  },
+  "weight": {
+   "median_ms": 28.57002299992928,
+   "exceptions": 0
+  },
+  "assessment": {
+   "median_ms": 56.74770999996781,
+   "exceptions": 0
+  },
+  "history": {
+   "median_ms": 20.055081000009523,
+   "exceptions": 0
+  },
+  "uae_context": {
+   "median_ms": 20.940675000019837,
+   "exceptions": 0
+  },
+  "account": {
+   "median_ms": 19.625139000027048,
+   "exceptions": 0
+  }
+ }
+}

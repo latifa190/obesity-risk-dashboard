@@ -1,0 +1,78 @@
+"""Real Apple Watch exports through the final pipeline (activity rule + binary-research-3).
+
+Participants A and B: two Emirati adults, 70 days (1 Jan - 11 Mar 2026), dates and step rounding corrected
+as described in report Section 6.3. Team member C: the dashboard's own export of 27 recorded days
+(16 Oct - 11 Nov 2026) received through the nightly iPhone upload. Profiles: A man 29, family history yes;
+B woman 26, no family history; C woman 21, family history yes (questionnaire answers supplied by the team).
+Run from the project root: python reports/hardware_eval/participants.py
+"""
+import csv, datetime as dt, json, sys
+from pathlib import Path
+import numpy as np
+ROOT = Path(__file__).resolve().parents[2]; sys.path.insert(0, str(ROOT))
+import activity, binary_model as B
+from inference import load_model
+OUT = Path(__file__).with_name("results"); OUT.mkdir(exist_ok=True)
+bundle = load_model()
+DATA = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "reports" / "hardware_eval" / "data"
+
+def load_ab(path):
+    days = []
+    for r in csv.DictReader(open(path, encoding="utf-8-sig")):
+        d = dt.date.fromisoformat(r["date"]); s = int(float(r["steps"])); m = float(r["exercise_minutes"])
+        days.append({"date": d, "steps": s, "exercise_minutes": m, "valid_day": s >= activity.MIN_STEPS_WORN})
+    return days
+
+def load_c(path):
+    days = []
+    for r in csv.DictReader(open(path, encoding="utf-8-sig")):
+        d = dt.datetime.strptime(r["Date"] + " 2026", "%a %d %b %Y").date(); s = int(r["Steps"]); m = float(r["Exercise minutes"])
+        days.append({"date": d, "steps": s, "exercise_minutes": m, "valid_day": s >= activity.MIN_STEPS_WORN})
+    return sorted(days, key=lambda x: x["date"])
+
+people = {"A": (load_ab(DATA / "participantA_corrected.csv"), (29, "Male", "yes"), 1),
+          "B": (load_ab(DATA / "participantB_corrected.csv"), (26, "Female", "no"), 1),
+          "C": (load_c(DATA / "teamC_dashboard_export.csv"), (21, "Female", "yes"), 1)}
+res = {}
+for k, (days, (age, g, fh), typed) in people.items():
+    first, last = days[0]["date"], days[-1]["date"]
+    worn = [d for d in days if d["steps"] >= activity.MIN_STEPS_WORN]
+    traj = []
+    for i in range((last - first).days + 1):
+        today = first + dt.timedelta(days=i)
+        valid = [d for d in days if activity.validate_day(d, today)]
+        lvl, src, n = activity.resolve_activity_level(valid, typed)
+        p = B.predict(bundle, age, g, fh, lvl)["probability_bmi_25_plus"]
+        lo, hi = B.predict_interval(bundle, age, g, fh, lvl)
+        traj.append(dict(date=today.isoformat(), level=lvl, source=src, estimate=p, low=lo, high=hi))
+    w = [t for t in traj if t["source"] == "watch"]
+    levels = [t["level"] for t in w]
+    any_ex = [t["level"] > 0 for t in w]
+    res[k] = dict(days=len(days), first=first.isoformat(), last=last.isoformat(), worn_days=len(worn),
+                  not_worn=len(days) - len(worn), exercise_days=sum(d["exercise_minutes"] >= activity.ACTIVE_DAY_MINUTES and d["steps"] >= activity.MIN_STEPS_WORN for d in days),
+                  max_exercise_minutes=max(d["exercise_minutes"] for d in days), mean_steps=float(np.mean([d["steps"] for d in worn])),
+                  first_watch_date=w[0]["date"] if w else None, dates_with_watch_answer=len(w),
+                  level_counts={int(l): levels.count(l) for l in sorted(set(levels))},
+                  dates_none=int(sum(1 for a in any_ex if not a)), level_changes=int(sum(1 for a, b in zip(levels, levels[1:]) if a != b)),
+                  model_input_changes=int(sum(1 for a, b in zip(any_ex, any_ex[1:]) if a != b)),
+                  estimate_values=sorted({round(t["estimate"], 4) for t in w}),
+                  typed_answer_estimate=B.predict(bundle, age, g, fh, typed)["probability_bmi_25_plus"], trajectory=traj)
+    print(k, {x: v for x, v in res[k].items() if x != "trajectory"})
+json.dump(res, open(OUT / "participants.json", "w"), indent=1)
+
+import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt, matplotlib.dates as mdates
+fig, axes = plt.subplots(2, 1, figsize=(10, 5.6), sharex=False, gridspec_kw={"height_ratios": [1, 1.3]})
+col = {"A": "#2F6B4F", "B": "#B7791F"}
+for k in ("A", "B"):
+    T = [t for t in res[k]["trajectory"] if t["source"] == "watch"]
+    d = [dt.date.fromisoformat(t["date"]) for t in T]
+    axes[0].step(d, [t["level"] for t in T], where="post", color=col[k], label=f"Participant {k}")
+    axes[1].plot(d, [100 * t["estimate"] for t in T], color=col[k], label=f"Participant {k}", drawstyle="steps-post")
+    axes[1].fill_between(d, [100 * t["low"] for t in T], [100 * t["high"] for t in T], color=col[k], alpha=.15, step="post")
+for ax in axes:
+    ax.axvspan(dt.date(2026, 2, 18), dt.date(2026, 3, 11), color="#999", alpha=.12, lw=0)
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b")); ax.spines[["top", "right"]].set_visible(False)
+axes[0].set_yticks([0, 1, 2, 3]); axes[0].set_yticklabels(["None", "1–2 days", "2–4 days", "4–5 days"]); axes[0].set_ylabel("Exercise answer\nfrom the Watch")
+axes[1].set_ylabel("Estimate: % with\nBMI ≥ 25 (range)"); axes[1].set_ylim(0, 70)
+axes[0].legend(frameon=False, loc="upper right", ncol=2); axes[1].text(dt.date(2026, 2, 19), 64, "Ramadan", color="#666", fontsize=9)
+fig.tight_layout(); fig.savefig(OUT / "fig_trajectory_binary.png", dpi=200)

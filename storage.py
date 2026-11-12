@@ -21,7 +21,7 @@ from sqlalchemy import (JSON, Boolean, Column, Date, DateTime, Float, ForeignKey
                         insert, select, update)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import ArgumentError, SQLAlchemyError
+from sqlalchemy.exc import ArgumentError, IntegrityError, SQLAlchemyError
 
 import schema
 
@@ -163,10 +163,38 @@ def normalize_email(email) -> str:
 
 
 PROFILE_COLUMNS = schema.PROFILE_FEATURES + ["usual_activity_level"]
+APP_AGE_MIN, APP_AGE_MAX = 20, 61   # adults covered by the research model
 
 
 class StorageError(RuntimeError):
     """Database unreachable or a write failed; nothing was partially saved."""
+
+
+class ProfileLockedError(Exception):
+    """The questionnaire was already saved for this user. It is never overwritten.
+
+    Deliberately NOT a StorageError: it is an expected outcome (for example a double
+    click on "Save"), not a database failure."""
+
+
+# A saved questionnaire is final. The database refuses any UPDATE of a profiles row, so the
+# rule holds even if application code is bypassed. Deleting the row (account deletion) is
+# still allowed, which is the only way to start again.
+_LOCK_MESSAGE = "questionnaire already saved; answers cannot be changed"
+PROFILE_LOCK_DDL = {
+    "sqlite": [
+        "DROP TRIGGER IF EXISTS profiles_no_update",
+        "CREATE TRIGGER profiles_no_update BEFORE UPDATE ON profiles "
+        f"BEGIN SELECT RAISE(ABORT, '{_LOCK_MESSAGE}'); END",
+    ],
+    "postgresql": [
+        "CREATE OR REPLACE FUNCTION profiles_no_update() RETURNS trigger LANGUAGE plpgsql AS $$ "
+        f"BEGIN RAISE EXCEPTION '{_LOCK_MESSAGE}' USING ERRCODE = 'check_violation'; END $$",
+        "DROP TRIGGER IF EXISTS profiles_no_update ON profiles",
+        "CREATE TRIGGER profiles_no_update BEFORE UPDATE ON profiles "
+        "FOR EACH ROW EXECUTE FUNCTION profiles_no_update()",
+    ],
+}
 
 
 def make_engine(url: str) -> Engine:
@@ -193,6 +221,15 @@ def init_db(engine: Engine) -> None:
         metadata.create_all(engine)
     except SQLAlchemyError as e:
         raise StorageError(f"Could not initialise database: {e}") from e
+    for stmt in PROFILE_LOCK_DDL.get(engine.dialect.name, []):
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(stmt)
+        except SQLAlchemyError as e:
+            # Not fatal at runtime (the storage layer is insert-only as well), but the
+            # database-level lock is then missing: sql/questionnaire_lock.sql adds it.
+            import logging
+            logging.getLogger(__name__).warning("Could not create the questionnaire lock trigger: %s", e)
     if engine.dialect.name == "postgresql":
         # Supabase's Data API exposes every table in "public"; without row-level
         # security a new table would be readable with the publishable key. The
@@ -238,6 +275,11 @@ class UserStore:
 
     # -- profiles -----------------------------------------------------------
     def save_profile(self, answers: dict) -> None:
+        """Save the questionnaire ONCE. A second call raises ProfileLockedError and changes nothing.
+
+        A single INSERT on the user_id primary key makes this safe against double clicks and
+        concurrent requests: only one insert can succeed. The database trigger additionally
+        refuses any UPDATE of a saved row."""
         values = {c: answers.get(c) for c in PROFILE_COLUMNS}
         problems = schema.validate_answers(values, schema.PROFILE_FEATURES)
         if problems:
@@ -245,17 +287,26 @@ class UserStore:
         activity_errors = schema.validate_answers({"faf": values["usual_activity_level"]}, ["faf"])
         if activity_errors:
             raise schema.SchemaError("; ".join(activity_errors))
-        values["last_edited"] = _now()
-
-        def fn(conn):
-            exists = conn.execute(select(profiles.c.user_id)
-                                  .where(profiles.c.user_id == self.user_id)).first()
-            if exists:
-                conn.execute(update(profiles).where(profiles.c.user_id == self.user_id)
-                             .values(**values))
-            else:
+        if not APP_AGE_MIN <= float(values["age"]) <= APP_AGE_MAX:
+            # The app serves adults 20-61 (the model's range). Answers are final, so a younger
+            # age would lock the person out of assessments permanently.
+            raise schema.SchemaError(f"Age must be between {APP_AGE_MIN} and {APP_AGE_MAX}")
+        values["last_edited"] = _now()      # the time it was saved (never changes afterwards)
+        if self.get_profile() is not None:
+            raise ProfileLockedError(_LOCK_MESSAGE)
+        try:
+            with self._engine.begin() as conn:
                 conn.execute(insert(profiles).values(user_id=self.user_id, **values))
-        self._run(fn)
+        except IntegrityError as e:
+            # Lost a race with another submission (e.g. a double click): the first one won.
+            if self.get_profile() is not None:
+                raise ProfileLockedError(_LOCK_MESSAGE) from e
+            raise StorageError(str(e)) from e
+        except SQLAlchemyError as e:
+            raise StorageError(str(e)) from e
+
+    def profile_is_locked(self) -> bool:
+        return self.get_profile() is not None
 
     def get_profile(self) -> dict | None:
         def fn(conn):
@@ -317,11 +368,13 @@ class UserStore:
             raise ValueError("Invalid number of activity days")
         if result["activity_source"] == "typed" and days != 0:
             raise ValueError("Self-reported activity must have zero watch days")
-        if result["predicted_class"] not in schema.CATEGORY_LABELS:
+        binary_labels = {"BMI_below_25", "BMI_25_plus"}
+        labels = binary_labels if result["model_version"].startswith("binary-research-") else set(schema.CATEGORY_LABELS)
+        if result["predicted_class"] not in labels:
             raise ValueError("Unknown predicted category")
         probs = result["probabilities"]
-        if not isinstance(probs, dict) or set(probs) != set(schema.CATEGORY_LABELS):
-            raise ValueError("Expected probabilities for all seven categories")
+        if not isinstance(probs, dict) or set(probs) != labels:
+            raise ValueError("Probabilities must match the model's category labels")
         if any(isinstance(p, bool) or not isinstance(p, (int, float)) or
                not math.isfinite(p) or not 0 <= p <= 1 for p in probs.values()):
             raise ValueError("Invalid category probabilities")
