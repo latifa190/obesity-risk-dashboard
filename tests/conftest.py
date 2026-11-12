@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 @pytest.fixture(scope="session")
 def bundle():
     import inference
-    return inference.load_model(ROOT / "models" / "model.pkl")
+    return inference.load_model(ROOT / "models" / "binary_research_model.pkl")
 
 
 @pytest.fixture
