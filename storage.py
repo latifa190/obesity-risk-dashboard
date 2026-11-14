@@ -595,6 +595,9 @@ class UserStore:
         self._run(fn)
 
 
+PHYSICIAN_SNAPSHOT_FIELDS = ("age", "gender", "family_history", "faf")   # the model's inputs
+
+
 class PhysicianStore:
     """Reads for one verified physician. Every query is restricted to patients
     who have an ACTIVE share for this physician's email; a patient id passed in
@@ -646,10 +649,20 @@ class PhysicianStore:
                                        assessments.c.activity_source,
                                        assessments.c.activity_level_used,
                                        assessments.c.activity_days_used,
-                                       assessments.c.model_version)
+                                       assessments.c.model_version,
+                                       assessments.c.profile_snapshot)
                                 .where(assessments.c.user_id == patient_user_id)
                                 .order_by(assessments.c.timestamp, assessments.c.id)).all()
-            return [dict(r._mapping) for r in rows]
+            out = []
+            for r in rows:
+                h = dict(r._mapping)
+                # Only the four model inputs (already listed among the factors shown to the
+                # physician) are passed on, so the likely range can be computed; the patient's
+                # other habit answers stay private.
+                snap = h.pop("profile_snapshot") or {}
+                h["profile_snapshot"] = {k: snap[k] for k in PHYSICIAN_SNAPSHOT_FIELDS if k in snap} or None
+                out.append(h)
+            return out
         return self._run(fn)
 
     def get_patient_reviews(self, patient_user_id: str) -> dict[int, list[dict]]:

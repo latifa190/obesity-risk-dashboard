@@ -106,8 +106,12 @@ def local_time(ts, fmt: str = "%d %b %Y, %H:%M") -> str:
     return t.tz_convert(LOCAL_TZ).strftime(fmt) + " (UAE time)"
 
 
+# Readable names for the two outcomes of the current model (chart labels and tooltips).
+BINARY_DISPLAY = {"BMI_below_25": "BMI below 25", "BMI_25_plus": "BMI 25 or above"}
+
+
 def group_name(c: str) -> str:
-    return schema.CLASS_DISPLAY.get(c, str(c))
+    return BINARY_DISPLAY.get(c) or schema.CLASS_DISPLAY.get(c, str(c))
 
 
 # Share of adults with BMI >= 25 in the model's training data (137 of 334); checked against the

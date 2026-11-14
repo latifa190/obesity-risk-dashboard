@@ -300,3 +300,84 @@ def test_profile_saved_with_age_below_limit_does_not_crash(app, tmp_path):
                  "app_pages/history.py"):
         at.switch_page(page).run()
         assert not at.exception, page
+
+
+def _save_questionnaire_and_assess(at, age=23):
+    at.switch_page("app_pages/profile.py").run()
+    at.number_input[0].set_value(age)
+    for box in at.selectbox:
+        box.select_index(1)
+    at.checkbox[0].check()
+    next(b for b in at.button if b.label == "Save my answers").click().run()
+    at.switch_page("app_pages/assessment.py").run()
+    next(b for b in at.button if b.label in ("Get my assessment", "Update my assessment")).click().run()
+    assert not at.exception
+    return at
+
+
+def test_repeated_assessment_with_same_inputs_is_not_duplicated(app):
+    at = app.run()
+    at.button[0].click().run()
+    _save_questionnaire_and_assess(at)
+    at.button(key="run_assessment").click().run()          # press again, nothing changed
+    assert not at.exception
+    assert any("no duplicate was added" in i.value for i in at.info)
+    at.switch_page("app_pages/history.py").run()
+    assert len(at.table[0].value) == 1                     # still exactly one saved result
+
+
+def test_history_caption_does_not_promise_age_updates(app):
+    at = app.run()
+    at.button[0].click().run()
+    _save_questionnaire_and_assess(at)
+    at.switch_page("app_pages/history.py").run()
+    assert not any("birthday" in c.value for c in at.caption)
+
+
+def test_physician_review_flow_end_to_end(app):
+    """Patient saves a result and shares it; the physician sees that result, leaves a note,
+    and the note appears on the patient's History page."""
+    app.secrets["app"] = {"dev_auth": True, "physician_emails": ["test-physician@example.com"]}
+    at = app.run()
+    at.button[0].click().run()                                          # patient: test-user-a
+    _save_questionnaire_and_assess(at)
+    at.switch_page("app_pages/account.py").run()
+    at.text_input[0].set_value("test-physician@example.com")
+    next(b for b in at.button if b.label == "Share").click().run()
+    saved_metric_source = at.session_state["dev_user"]
+    assert saved_metric_source == "test-user-a"
+
+    at.session_state["dev_user"] = "test-physician"
+    at.run()
+    at.switch_page("app_pages/physician.py").run()
+    assert not at.exception
+    assert any("BMI ≥ 25" in m.label for m in at.metric)
+    assert any("Likely range" in c.value for c in at.caption)          # same range the patient sees
+    at.text_area[0].set_value("Looks consistent with your questionnaire.")
+    next(b for b in at.button if b.label == "Mark as reviewed").click().run()
+    assert not at.exception
+
+    at.session_state["dev_user"] = "test-user-a"
+    at.run()
+    at.switch_page("app_pages/history.py").run()
+    assert not at.exception
+    assert any("Looks consistent with your questionnaire." in i.value for i in at.info)
+
+
+def test_uae_context_page_shows_a_sourced_figure(app):
+    at = app.run()
+    at.button[0].click().run()
+    at.switch_page("app_pages/uae_context.py").run()
+    assert not at.exception
+    assert any("BMI of 30 or more" in c.value for c in at.caption)      # threshold difference explained
+    assert any("Source:" in c.value for c in at.caption)
+
+
+def test_uae_lookup_falls_back_to_broader_groups():
+    import pandas as pd
+    import uae_context
+    t = pd.DataFrame([{"age_band": "30-44", "gender": "All", "nationality_group": "All", "prevalence_pct": 49.0,
+                       "source": "s", "year": 2021}])
+    hit = uae_context.lookup("30-44", "Female", "Emirati", table=t)
+    assert hit["prevalence_pct"] == 49.0 and hit["matched_on"]["gender"] == "All"
+    assert uae_context.lookup("60+", "Male", "Emirati", table=t.iloc[0:0]) is None

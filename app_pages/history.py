@@ -31,8 +31,9 @@ cdf = pd.DataFrame([{"When": pd.Timestamp(h["timestamp"]), "Result": result_text
 if cdf["When"].dt.date.nunique() > 1:
     if is_binary:
         trend_chart(cdf, y_title="Estimated share with BMI ≥ 25", tip_title="Estimate")
-        st.caption("The estimate only changes when your activity answer changes (or on a birthday), so a flat "
-                   "line is normal. Your measured weight trend is on the Weight & BMI page.")
+        st.caption("Your questionnaire answers, including your age, stay as you saved them, so the estimate only "
+                   "changes when your exercise answer changes. A flat line is normal. Your measured weight trend "
+                   "is on the Weight & BMI page.")
     else:
         trend_chart(cdf)
     if len(same) < len(hist):

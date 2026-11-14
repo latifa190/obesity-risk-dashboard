@@ -165,8 +165,8 @@ else:
                    "by side; they do not prove that one caused the other.")
     else:
         st.altair_chart(top.configure_view(strokeWidth=0), width="stretch")
-        st.caption("Dots: your weigh-ins. Green band: the healthy range for your height. Dashed line: your "
-                   "trend, once there is enough data. Add Apple Watch data to see your exercise days here too.")
+        st.caption("Dots: your weigh-ins. Dashed line: your trend, once there is enough data. Switch on "
+                   "\"Show the healthy range\" to add the healthy range for your height (green band). Add Apple Watch data to see your exercise days here too.")
 
 # ---- Add weigh-ins -------------------------------------------------------------------
 st.divider()

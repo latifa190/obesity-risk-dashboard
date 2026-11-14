@@ -3,7 +3,7 @@ import streamlit as st
 import activity
 import auth
 import schema
-from assessment import build_answers, missing_profile_fields, run_assessment, simulate
+from assessment import build_answers, missing_profile_fields, run_assessment, same_inputs, simulate
 from ui import DISCLAIMER, db_call, in_ten, prob_chart, render_guidance, render_result
 
 store = auth.get_store()
@@ -66,15 +66,19 @@ if missing:
 label = "Update my assessment" if latest else "Get my assessment"
 if profile and profile.get("age") is not None and not 20 <= profile["age"] <= 61:
     st.warning("The revised research model supports ages 20–61. Your saved older assessments can still be viewed, but you cannot generate a new estimate for this age.")
-if st.button(label, type="primary", disabled=bool(missing) or bool(profile and profile.get("age") is not None and not 20 <= profile["age"] <= 61)):
+if st.button(label, key="run_assessment", type="primary", disabled=bool(missing) or bool(profile and profile.get("age") is not None and not 20 <= profile["age"] <= 61)):
     try:
         result = run_assessment(bundle, build_answers(profile, activity_level), source, days_used)
     except (ValueError, KeyError) as exc:
         st.error(f"Could not create assessment: {exc}")
         st.stop()
-    db_call(store.save_assessment, result)
-    st.toast("Assessment saved")
-    latest = db_call(store.get_latest_assessment)
+    if same_inputs(result, latest):
+        st.info("Nothing has changed since your last assessment (same answers, same exercise answer and "
+                "same model), so the result is the same and no duplicate was added to your history.")
+    else:
+        db_call(store.save_assessment, result)
+        st.toast("Assessment saved")
+        latest = db_call(store.get_latest_assessment)
 
 if not latest:
     st.info("You don't have an assessment yet. Press the button above to get your first one.")

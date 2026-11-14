@@ -84,3 +84,17 @@ def test_invalid_email_rejected(setup):
     users, _ = setup
     with pytest.raises(ValueError):
         users["google:a"].share_with_physician("not-an-email", "A")
+
+
+def test_physician_history_carries_only_model_inputs(engine, bundle, example_answers):
+    """The physician view needs the four model inputs to show the likely range, but must not
+    receive the patient's other habit answers (alcohol, smoking, snacking...)."""
+    import storage
+    from assessment import run_assessment
+    pat = storage.UserStore(engine, "google:patient-x"); pat.ensure_user()
+    pat.save_assessment(run_assessment(bundle, example_answers, "typed", 0))
+    pat.share_with_physician("doc@example.com", "Patient X")
+    doc = storage.PhysicianStore(engine, "google:doc", "doc@example.com")
+    h = doc.get_patient_history("google:patient-x")[-1]
+    assert set(h["profile_snapshot"]) == {"age", "gender", "family_history", "faf"}
+    assert "calc" not in h["profile_snapshot"] and "smoke" not in h["profile_snapshot"]

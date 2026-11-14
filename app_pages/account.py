@@ -6,16 +6,21 @@ from ui import db_call, local_time
 store = auth.get_store()
 st.title("Account & sharing")
 st.write(f"Signed in as **{auth.display_name()}**.")
+def _count(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
 st.write(f"Stored: questionnaire {'yes' if db_call(store.get_profile) else 'no'}, "
-         f"{len(db_call(store.get_activity_days))} activity days, "
-         f"{len(db_call(store.get_history))} assessments, "
-         f"{len(db_call(store.get_weights))} weigh-ins.")
+         f"{_count(len(db_call(store.get_activity_days)), 'activity day', 'activity days')}, "
+         f"{_count(len(db_call(store.get_history)), 'assessment', 'assessments')}, "
+         f"{_count(len(db_call(store.get_weights)), 'weigh-in', 'weigh-ins')}.")
 
 # ---- Share with a physician ---------------------------------------------------
 st.divider()
 st.subheader("Share your results with a physician")
 st.write("The physician signs in with Google using this email and can then see your saved "
-         "assessments (category, probabilities, main factors, dates) and leave a short review "
+         "assessments (the estimate and its likely range, the inputs that raised or lowered it, and "
+         "dates) and leave a short review "
          "note. They cannot see your raw watch data or change anything. You can revoke "
          "access at any time.")
 with st.form("share", clear_on_submit=True):

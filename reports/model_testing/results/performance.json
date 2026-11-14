@@ -1,46 +1,70 @@
 {
- "model_load_s": 0.9844818009999017,
+ "machine": "Linux x86_64, 2 CPUs, Python 3.13.18",
+ "model_load_s": 0.0026558049999039213,
  "model_file_kb": 37.154296875,
  "predict_with_range": {
-  "median_ms": 8.188146000009056,
-  "p95_ms": 11.119066999981442
+  "median_ms": 7.153625999990254,
+  "p95_ms": 8.074161999957141,
+  "n": 300
  },
  "full_assessment_with_explanation": {
-  "median_ms": 12.83779099998128,
-  "p95_ms": 17.872178999937205
+  "median_ms": 11.14906850011721,
+  "p95_ms": 16.43401400019684,
+  "n": 300
  },
  "page_render_server_side_sqlite": {
   "home": {
-   "median_ms": 24.223713999958818,
-   "exceptions": 0
+   "median_ms": 15.398482999898988,
+   "exceptions": 0,
+   "n": 5
   },
   "profile": {
-   "median_ms": 19.92307900002288,
-   "exceptions": 0
+   "median_ms": 11.753714000178661,
+   "exceptions": 0,
+   "n": 5
   },
   "activity": {
-   "median_ms": 19.967858999962118,
-   "exceptions": 0
+   "median_ms": 12.974996999901123,
+   "exceptions": 0,
+   "n": 5
   },
   "weight": {
-   "median_ms": 28.57002299992928,
-   "exceptions": 0
+   "median_ms": 55.453662999980224,
+   "exceptions": 0,
+   "n": 5
   },
   "assessment": {
-   "median_ms": 56.74770999996781,
-   "exceptions": 0
+   "median_ms": 43.23330000011083,
+   "exceptions": 0,
+   "n": 5
   },
   "history": {
-   "median_ms": 20.055081000009523,
-   "exceptions": 0
+   "median_ms": 11.759987000004912,
+   "exceptions": 0,
+   "n": 5
   },
   "uae_context": {
-   "median_ms": 20.940675000019837,
-   "exceptions": 0
+   "median_ms": 11.08555000018896,
+   "exceptions": 0,
+   "n": 5
   },
   "account": {
-   "median_ms": 19.625139000027048,
-   "exceptions": 0
+   "median_ms": 12.033796999958213,
+   "exceptions": 0,
+   "n": 5
   }
+ },
+ "upload_function_postgres16": {
+  "14_days": {
+   "median_ms": 0.9918105000679134,
+   "p95_ms": 1.3182759998926485,
+   "n": 62
+  },
+  "60_days": {
+   "median_ms": 2.8533105000860814,
+   "p95_ms": 4.252224999845566,
+   "n": 62
+  },
+  "rows_after_124_uploads": 60
  }
 }

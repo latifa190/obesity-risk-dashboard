@@ -52,6 +52,24 @@ def run_assessment(bundle: dict, answers: dict, activity_source: str,
     }
 
 
+def same_inputs(new: dict, saved: dict | None) -> bool:
+    """True when a fresh result was produced from exactly the same inputs and model version as a
+    saved one. The questionnaire is final, so pressing the button again without a new exercise
+    answer would only add an identical copy to History; the assessment page skips saving it."""
+    if not saved:
+        return False
+    keys = ("model_version", "activity_level_used", "activity_source", "activity_days_used")
+    if any(new.get(k) != saved.get(k) for k in keys):
+        return False
+    a, b = new.get("profile_snapshot") or {}, saved.get("profile_snapshot") or {}
+    if set(a) != set(b):
+        return False
+    try:   # values come back from the database as JSON numbers, e.g. 23 vs 23.0
+        return all(float(a[k]) == float(b[k]) for k in a)
+    except (TypeError, ValueError):
+        return a == b
+
+
 def simulate(bundle: dict, answers: dict, changes: dict) -> dict:
     """Stage 10 (what-if): re-runs Stages 6–7 on a modified COPY of the
     answers. Takes no store and returns nothing that is persisted."""

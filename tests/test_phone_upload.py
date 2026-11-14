@@ -212,6 +212,7 @@ def test_public_key_cannot_read_tables(pg_engine):
             assert c.execute(text(f"select count(*) from {t}")).scalar_one() == 0
 
 
+@pg
 def test_postgres_refuses_questionnaire_updates(pg_engine):
     """Supabase: the trigger created by init_db (and sql/questionnaire_lock.sql) blocks UPDATE."""
     from sqlalchemy.exc import SQLAlchemyError

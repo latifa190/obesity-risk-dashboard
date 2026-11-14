@@ -41,9 +41,9 @@ seeing the pattern, so it is **exploratory** until confirmed on new data.
 | `guidance.py` | Habit guidance rules (not from the model) |
 | `activity.py` | Apple Watch parsing and the 7-day activity rule |
 | `bmi.py` | Measured BMI, categories and the weight trend rule |
-| `storage.py`, `sql/` | Database access; Supabase tables, row-level security and upload functions |
+| `storage.py`, `sql/` | Database access (every query is bound to the signed-in user by `UserStore`); Supabase tables, row-level security that blocks the public API, upload functions and the questionnaire lock |
 | `auth.py`, `ui.py`, `schema.py`, `uae_context.py` | Sign-in, display helpers, questionnaire definitions, UAE figures |
-| `tests/` | 119 tests (`python -m pytest -q`); configured to run on every push (`.github/workflows/tests.yml`) |
+| `tests/` | 127 tests (`python -m pytest -q`; 7 need PostgreSQL, see `RUN_LOCALLY.md`); run on every push (`.github/workflows/tests.yml`) |
 
 ## Run locally
 
@@ -53,5 +53,5 @@ then `streamlit run app.py`. Never commit `secrets.toml`.
 
 ## Deploy
 
-Streamlit Community Cloud with a Supabase Postgres database. Run `sql/schema.sql` and `sql/phone_upload.sql`
-once in the Supabase SQL editor; put the database URL and Google sign-in settings in the app's secrets.
+Streamlit Community Cloud with a Supabase Postgres database. Run `sql/schema.sql`, `sql/phone_upload.sql` and
+`sql/questionnaire_lock.sql` once in the Supabase SQL editor; put the database URL and Google sign-in settings in the app's secrets.

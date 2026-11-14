@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 import auth
-from ui import (BASE_RATE_BMI25, in_ten, chance_of_obesity, comparable_history, estimate_range, range_text, result_text, db_call, group_name, groups_explainer, local_time, prob_chart,
+from ui import (BASE_RATE_BMI25, FEW_DATA_AGE, in_ten, chance_of_obesity, comparable_history, estimate_range, range_text, result_text, db_call, group_name, groups_explainer, local_time, prob_chart,
                 render_factors, result_card, summary_points, trend_chart)
 
 if not auth.is_physician():
@@ -51,6 +51,9 @@ if "BMI_25_plus" in probs:
     st.caption(f"{rng[0].upper() + rng[1:] + '. ' if rng else ''}Survey average: about "
                f"{round(BASE_RATE_BMI25 * 10)} in 10. Based on age, gender, family history and any regular exercise. "
                "Not measured BMI, not a future risk estimate, and not a diagnosis.")
+    if (latest.get("profile_snapshot") or {}).get("age", 0) >= FEW_DATA_AGE:
+        st.caption(f"Only 18 of the 334 survey adults were aged {FEW_DATA_AGE} or over, so for this patient's age "
+                   "the estimate rests on very few people and on extending the age pattern beyond them.")
 else:
     st.warning("This is the patient's most recent result, from an earlier seven-group model that is no longer used "
                "because it was not reliable for real people. A current estimate appears once the patient updates "

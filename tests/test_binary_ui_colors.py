@@ -11,3 +11,10 @@ def test_binary_outcomes_have_distinct_colors():
                                 for target in node.targets))
     assert group_colors['BMI_25_plus'] == '#B54735'
     assert group_colors['BMI_below_25'] == '#2F6B4F'
+
+
+def test_binary_outcomes_have_readable_names():
+    import ui
+    assert ui.group_name("BMI_25_plus") == "BMI 25 or above"
+    assert ui.group_name("BMI_below_25") == "BMI below 25"
+    assert ui.group_name("Obesity_Type_I") == "Obesity (level 1)"     # older results unchanged

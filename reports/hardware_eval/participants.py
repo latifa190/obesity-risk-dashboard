@@ -1,9 +1,11 @@
-"""Real Apple Watch exports through the final pipeline (activity rule + binary-research-3).
+"""Daily activity records through the final pipeline (activity rule + binary-research-3).
 
-Participants A and B: two Emirati adults, 70 days (1 Jan - 11 Mar 2026), dates and step rounding corrected
-as described in report Section 6.3. Team member C: the dashboard's own export of 27 recorded days
-(16 Oct - 11 Nov 2026) received through the nightly iPhone upload. Profiles: A man 29, family history yes;
-B woman 26, no family history; C woman 21, family history yes (questionnaire answers supplied by the team).
+Profiles A and B are SYNTHETIC: 70 days (1 Jan - 11 Mar 2026) of daily steps and exercise minutes written by
+the team to resemble two adults (A: man, 29, family history yes; B: woman, 26, no family history). No real
+person's data could be obtained, so they test how the rule and the model behave over time; they are not
+evidence of how real users behave. Team member C is REAL: the dashboard's own export of the 27 days
+(16 Oct - 11 Nov 2026) received through the nightly iPhone upload from a team member's own Apple Watch
+(woman, 21, family history yes; questionnaire answer "1 to 2 days a week").
 Run from the project root: python reports/hardware_eval/participants.py
 """
 import csv, datetime as dt, json, sys
@@ -66,13 +68,12 @@ col = {"A": "#2F6B4F", "B": "#B7791F"}
 for k in ("A", "B"):
     T = [t for t in res[k]["trajectory"] if t["source"] == "watch"]
     d = [dt.date.fromisoformat(t["date"]) for t in T]
-    axes[0].step(d, [t["level"] for t in T], where="post", color=col[k], label=f"Participant {k}")
-    axes[1].plot(d, [100 * t["estimate"] for t in T], color=col[k], label=f"Participant {k}", drawstyle="steps-post")
+    axes[0].step(d, [t["level"] for t in T], where="post", color=col[k], label=f"Synthetic profile {k}")
+    axes[1].plot(d, [100 * t["estimate"] for t in T], color=col[k], label=f"Synthetic profile {k}", drawstyle="steps-post")
     axes[1].fill_between(d, [100 * t["low"] for t in T], [100 * t["high"] for t in T], color=col[k], alpha=.15, step="post")
 for ax in axes:
-    ax.axvspan(dt.date(2026, 2, 18), dt.date(2026, 3, 11), color="#999", alpha=.12, lw=0)
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b")); ax.spines[["top", "right"]].set_visible(False)
 axes[0].set_yticks([0, 1, 2, 3]); axes[0].set_yticklabels(["None", "1–2 days", "2–4 days", "4–5 days"]); axes[0].set_ylabel("Exercise answer\nfrom the Watch")
 axes[1].set_ylabel("Estimate: % with\nBMI ≥ 25 (range)"); axes[1].set_ylim(0, 70)
-axes[0].legend(frameon=False, loc="upper right", ncol=2); axes[1].text(dt.date(2026, 2, 19), 64, "Ramadan", color="#666", fontsize=9)
+axes[0].legend(frameon=False, loc="upper right", ncol=2)
 fig.tight_layout(); fig.savefig(OUT / "fig_trajectory_binary.png", dpi=200)
