@@ -1,3 +1,9 @@
+"""app_pages/assessment.py — runs and saves one assessment, the never-saved what-if activity
+comparison, and the published guidance for the questionnaire answers the model does not use.
+
+The estimate itself is computed in assessment.py; this page only wires it to the activity source,
+the save/duplicate check, and the display helpers in ui.py.
+"""
 import streamlit as st
 
 import activity

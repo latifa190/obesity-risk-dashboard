@@ -1,3 +1,8 @@
+"""app_pages/profile.py — the one-time, 14-question questionnaire (schema.py).
+
+Answers can only be submitted once: a second save raises storage.ProfileLockedError and changes
+nothing. After saving, this page only displays the stored answers (show_saved) and links onward.
+"""
 import streamlit as st
 
 import auth

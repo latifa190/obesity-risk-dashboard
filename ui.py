@@ -152,10 +152,13 @@ def result_text(h: dict) -> str:
 
 
 def clarity_text(h: dict) -> str:
+    """The older seven-group confidence label, or '—' for a binary result (no such label applies)."""
     return "—" if "BMI_25_plus" in h.get("probabilities", {}) else h["confidence_label"]
 
 
 def chance_of_obesity(probs: dict) -> float:
+    """One probability of obesity-range membership, however the result stores it: the binary
+    model's own value, or the sum of the three obesity classes for an older seven-group result."""
     if "BMI_25_plus" in probs:
         return float(probs["BMI_25_plus"])
     return sum(probs.get(c, 0.0) for c in OBESE)
@@ -277,6 +280,8 @@ HABITS_NOTE = "This describes your habits, not your current weight."
 
 def result_card(predicted_class: str, lead: str = "Your habits most resemble",
                 who: str = "Your habits", note: str | None = HABITS_NOTE) -> None:
+    """Older seven-group result: a coloured card naming the predicted weight group, plus the
+    seven-group scale strip (scale_strip) marking where it sits."""
     color = GROUP_COLOR[predicted_class]
     note_html = (f"<div style='color:{MUTED}; font-size:0.85rem; margin:2px 0 6px 0;'>{_esc(note)}</div>"
                  if note else "")
@@ -357,6 +362,8 @@ def summary_points(result: dict, whose: str = "your", short: bool = False) -> No
 
 
 def groups_explainer() -> None:
+    """Older seven-group result: an expander defining each weight group, for a reader unfamiliar
+    with BMI categories. Not shown for the current binary model."""
     with st.expander("What do the weight groups mean?"):
         st.write("The groups describe weight compared with height, from lightest to heaviest. "
                  "Doctors measure this with BMI (body mass index): weight in kg divided by height "

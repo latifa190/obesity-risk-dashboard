@@ -1,3 +1,8 @@
+"""app_pages/account.py — storage summary, physician sharing, the iPhone link code, and account
+deletion.
+
+Every action on this page calls storage.py through UserStore; the page holds no logic of its own.
+"""
 import streamlit as st
 
 import auth

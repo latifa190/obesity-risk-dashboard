@@ -1,3 +1,8 @@
+"""app_pages/history.py — every saved assessment over time, plus any physician notes.
+
+Only results from the same model type are joined into one trend line (comparable_history in ui.py);
+results from an earlier model version are listed in the table but never charted against current ones.
+"""
 import pandas as pd
 import streamlit as st
 

@@ -1,3 +1,8 @@
+"""app_pages/home.py — the signed-in landing page.
+
+Shows questionnaire/Watch/BMI status tiles and the latest assessment if one exists, or a short
+"how it works" for a user who hasn't completed the questionnaire yet.
+"""
 import streamlit as st
 
 import activity
