@@ -2,7 +2,7 @@
 
 Run: python tune_binary_model.py      (about 1 minute)
 
-Why this design (see reports/MEMBER1_TUNING_README.md):
+Why this design (see report Section 6.3.2 and reports/audit/tuning_review/):
   * The dashboard SHOWS the predicted probability ("about N in 10"), so the model is tuned on
     log loss, which rewards correct probabilities. Tuning on ROC-AUC ignores calibration.
   * No class weighting. "balanced" weights shift every probability towards 50% (the earlier

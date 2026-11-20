@@ -3,7 +3,7 @@ guidance.py — general health guidance for the questionnaire answers the model 
 
 These messages compare an answer with published public-health guidance. They are NOT model
 predictions and do not change the estimate: in the survey data, most of these answers showed
-no reliable link with BMI >= 25 (reports/model_audit.md), so the model cannot say what
+no reliable link with BMI >= 25 (reports/audit/v1_seven_class/model_audit.md), so the model cannot say what
 changing them would do. Pure functions, no Streamlit, so every rule is unit-tested.
 """
 from __future__ import annotations

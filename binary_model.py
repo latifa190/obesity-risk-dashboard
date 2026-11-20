@@ -33,7 +33,7 @@ def any_activity(X):
     35%, 34% and 36% for the three higher answers: a step, not a gradient. Coding the answer as
     0-3 made the what-if panel show a steady benefit the data do not support. This coding was
     chosen after seeing that pattern, so it is exploratory until confirmed on new data
-    (reports/project_audit.md, finding M2)."""
+    (reports/audit/project_audit/a2.py; report Section 4.3.4)."""
     return (np.asarray(X, dtype=float) > 0).astype(float)
 
 

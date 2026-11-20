@@ -25,7 +25,7 @@ It is a research prototype: not a diagnosis, not clinically validated, and not t
 | Known limit | No better than age + gender + family history alone (AUC 0.716, p = 0.89) |
 
 Why the earlier 7-class random forest was dropped, and every experiment behind these numbers:
-`reports/project_audit.md`, `reports/review_nov12_tuning.md`, `reports/binary_tuned_nested_cv.json`.
+`reports/audit/` (see its README), `reports/model_testing/` and `reports/binary_tuned_nested_cv.json`.
 
 The activity input is coded as "any regular exercise vs none" because that is the pattern in the data
 (51% with BMI ≥ 25 for none; 35%, 34%, 36% for the three higher answers). That coding was chosen after
