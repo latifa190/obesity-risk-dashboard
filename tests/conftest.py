@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pytest
 
+
+# Add the project root so tests can import application modules.
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -13,6 +15,7 @@ def bundle():
     return inference.load_model(ROOT / "models" / "binary_research_model.pkl")
 
 
+# Create a temporary SQLite database for each test.
 @pytest.fixture
 def example_answers():
     # A hand-written person: 23-year-old woman, family history yes, ...
