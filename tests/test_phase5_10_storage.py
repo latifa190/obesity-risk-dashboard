@@ -8,6 +8,7 @@ import storage
 from assessment import run_assessment, simulate
 
 
+# Exclude private credentials, local databases, and generated files.
 def counts(engine, user_id=None):
     out = {}
     with engine.connect() as c:
@@ -19,6 +20,7 @@ def counts(engine, user_id=None):
     return out
 
 
+# Creates two sample users with separate profiles, activity records, and assessments.
 @pytest.fixture
 def two_users(engine, example_answers, bundle):
     stores = {}
