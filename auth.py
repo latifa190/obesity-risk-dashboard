@@ -15,6 +15,7 @@ import inference
 import storage
 
 
+# Safely retrieves configuration values, using defaults when secrets are unavailable.
 def _secret(section: str, key: str, default=None):
     try:
         return st.secrets.get(section, {}).get(key, default)
@@ -69,6 +70,7 @@ def display_name() -> str:
     return st.user.get("name") or st.user.get("email") or "there"
 
 
+# Displays either Google sign-in or local developer login.
 def login_screen() -> None:
     st.title("Personalized Obesity Risk Dashboard")
     st.write("Log in to answer a short lifestyle questionnaire, optionally add your "
@@ -106,6 +108,7 @@ def get_model() -> dict:
 
 
 @st.cache_resource(show_spinner=False)
+# Creates and caches the database connection and initializes the tables.
 def get_engine():
     url = _secret("database", "url")
     if not url:
@@ -115,6 +118,8 @@ def get_engine():
     return engine
 
 
+
+# Binds database access to the currently authenticated user's ID.
 def get_store() -> storage.UserStore:
     uid = current_user_id()
     if not uid:
