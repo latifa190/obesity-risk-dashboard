@@ -5,6 +5,7 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    # Start a temporary PostgreSQL database for integration tests.
     services:
       postgres:
         image: postgres:16
@@ -16,6 +17,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       TEST_POSTGRES_URL: postgresql+psycopg2://postgres:postgres@localhost:5432/test
+    # Set up Python, install dependencies, and run the test suite.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
