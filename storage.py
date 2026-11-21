@@ -25,15 +25,24 @@ from sqlalchemy.exc import ArgumentError, IntegrityError, SQLAlchemyError
 
 import schema
 
+# Use PostgreSQL's JSONB type in production while remaining
+# compatible with SQLite during local testing.
 JSONType = JSON().with_variant(JSONB(), "postgresql")
+
+# Collect the database table definitions in one place.
 metadata = MetaData()
 
+
+# Stores each registered user's unique identity.
 users = Table(
     "users", metadata,
     Column("user_id", String(255), primary_key=True),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )
 
+
+# Stores the user's questionnaire responses.
+# Each profile belongs to one registered user.
 profiles = Table(
     "profiles", metadata,
     Column("user_id", String(255), ForeignKey("users.user_id"), primary_key=True),
@@ -42,9 +51,13 @@ profiles = Table(
     Column("caec", Integer), Column("smoke", Integer), Column("ch2o", Integer),
     Column("scc", Integer), Column("calc", Integer), Column("mtrans", Integer),
     Column("tue", Integer), Column("usual_activity_level", Integer),
+   # Time the questionnaire was first saved.
     Column("last_edited", DateTime(timezone=True)),
 )
 
+
+# Stores daily activity records for each user.
+# The activity module determines whether a day is valid.
 activity_days = Table(
     "activity_days", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
@@ -54,6 +67,9 @@ activity_days = Table(
     Column("valid_day", Boolean, nullable=False),
 )
 
+
+# Stores each saved assessment with its inputs, results,
+# activity source, and model version for later review.
 assessments = Table(
     "assessments", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
@@ -66,8 +82,9 @@ assessments = Table(
     Column("model_version", String(32)),
 )
 
-# -- Physician sharing (patient-controlled) ---------------------------------
-# A patient grants one physician email access; revoking sets revoked_at.
+
+# A patient grants one physician email access
+# Stores patient-controlled physician access, which can be revoked.
 physician_shares = Table(
     "physician_shares", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
@@ -78,7 +95,7 @@ physician_shares = Table(
     Column("revoked_at", DateTime(timezone=True)),
 )
 
-# Immutable review notes attached to one saved assessment.
+# Stores physician notes linked to individual assessments.
 physician_reviews = Table(
     "physician_reviews", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
@@ -90,7 +107,7 @@ physician_reviews = Table(
     Column("reviewed_at", DateTime(timezone=True), nullable=False),
 )
 
-# Who viewed whose results, and when (accountability log).
+# Logs physician access to patient results for accountability.
 physician_access_events = Table(
     "physician_access_events", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
@@ -148,11 +165,14 @@ body_weights = Table(
 MAX_NOTE_LENGTH = 500
 
 
+# Hashes phone link codes so the original codes are never stored.
 def hash_token(token: str) -> str:
     """Must match encode(sha256(convert_to(token, 'UTF8')), 'hex') in SQL."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+
+# Standardizes email addresses before validating and comparing them.
 def normalize_email(email) -> str:
     if not isinstance(email, str):
         raise ValueError("Email is required")
@@ -197,6 +217,8 @@ PROFILE_LOCK_DDL = {
 }
 
 
+
+# Creates the database engine and enables foreign-key checks for SQLite.
 def make_engine(url: str) -> Engine:
     kwargs = {"pool_pre_ping": True}
     if url.startswith("sqlite"):
