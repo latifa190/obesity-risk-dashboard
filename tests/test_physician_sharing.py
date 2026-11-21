@@ -5,6 +5,7 @@ import storage
 from assessment import run_assessment
 
 
+# Creates two test patients and a physician to verify access permissions.
 @pytest.fixture
 def setup(engine, example_answers, bundle):
     out = {}
