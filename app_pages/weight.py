@@ -220,7 +220,7 @@ else:
 # ---- Add weigh-ins -------------------------------------------------------------------
 st.divider()
 st.subheader("Add a weigh-in")
-st.caption("For the clearest picture, weigh yourself at least twice a week, at the same time of day "
+st.caption("For the clearest picture, weigh yourself at least once a week, at the same time of day "
            "(for example in the morning before eating). A date entered again replaces the earlier weight.")
 with st.form("add", clear_on_submit=True):
     c1, c2 = st.columns(2)
