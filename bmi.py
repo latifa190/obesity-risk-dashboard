@@ -200,7 +200,7 @@ def trend_sentence(t: dict, current_key: str) -> tuple[str, str]:
             bits.append(f"readings spread over at least {MIN_SPAN_DAYS // 7} weeks")
         return "neutral", ("Too early to see a trend. Weight naturally goes up and down from day to day, so "
                            "the dashboard waits for " + " and ".join(bits) + ". Weighing yourself at least "
-                           "once a week, at the same time of day, gives a clear picture sooner."))
+                           "once a week, at the same time of day, gives a clear picture sooner.")
     s = abs(t["slope"])
     if t["status"] == "unclear":
         return "neutral", (f"No clear change yet over the last {t['span_days']} days. Your weight is moving by "
