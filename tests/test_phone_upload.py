@@ -5,6 +5,22 @@ sql/phone_upload.sql and only run when TEST_POSTGRES_URL points at an empty
 throwaway Postgres database (never your Supabase project), e.g.
     TEST_POSTGRES_URL=postgresql+psycopg2://postgres@localhost:5432/test
 """
+# ---------------------------------------------------------------------------
+# tests/test_phone_upload.py - checks the automatic iPhone upload (Latifa)
+#
+# Part 1 (always runs, on a small local SQLite database): the link code is
+# stored hashed, replaced and revoked correctly; deleting an account removes
+# the link; the upload history shows only your own uploads, newest first; and
+# activity.sync_health() gives the right message in each situation.
+#
+# Part 2 (runs only when TEST_POSTGRES_URL is set): runs the REAL
+# sql/phone_upload.sql on a throwaway PostgreSQL database, acting as the
+# public internet key ("anon"), to prove the security rules: only the code's
+# owner gets data, bad rows are skipped, wrong codes save nothing, and the
+# public key can't read any table. 6 of the project's 7 PostgreSQL tests are
+# here; the 7th (iPhone weight upload) is at the end of tests/test_bmi.py.
+# Without a test database they show as "skipped" (s), which is normal.
+# ---------------------------------------------------------------------------
 import datetime as dt
 import os
 from pathlib import Path
@@ -15,6 +31,7 @@ from sqlalchemy import select, text
 import storage
 
 
+# Creating a code stores only its hash; a new code replaces the old one; revoking deletes it.
 def test_code_is_hashed_replaced_and_revoked(engine):
     s = storage.UserStore(engine, "google:a")
     s.ensure_user()
@@ -33,6 +50,7 @@ def test_code_is_hashed_replaced_and_revoked(engine):
     assert s.get_phone_link() is None
 
 
+# Helper: writes one fake row into the upload log.
 def _log(engine, user, when, status="ok", saved=14, worn=10, last_day=None, message=None):
     with engine.begin() as c:
         c.execute(storage.phone_uploads.insert().values(
@@ -40,6 +58,7 @@ def _log(engine, user, when, status="ok", saved=14, worn=10, last_day=None, mess
             rows_saved=saved, days_worn=worn, last_day=last_day, message=message))
 
 
+# Deleting the account also deletes the phone link code.
 def test_delete_account_removes_phone_link(engine):
     s = storage.UserStore(engine, "google:a")
     s.ensure_user()
@@ -51,6 +70,7 @@ def test_delete_account_removes_phone_link(engine):
         assert c.execute(select(storage.phone_uploads)).all() == []
 
 
+# The upload history is newest first and never shows another user's uploads.
 def test_upload_history_newest_first_and_own_rows_only(engine):
     a = storage.UserStore(engine, "google:a"); a.ensure_user()
     b = storage.UserStore(engine, "google:b"); b.ensure_user()
@@ -64,6 +84,7 @@ def test_upload_history_newest_first_and_own_rows_only(engine):
     assert b.get_phone_uploads()[0]["user_id"] == "google:b" and len(b.get_phone_uploads()) == 1
 
 
+# Every sync_health() message: none / ok / late / failed / no worn days / old data / partial.
 def test_sync_health_messages():
     import activity
     now = dt.datetime(2026, 11, 2, 18, 0, tzinfo=dt.timezone.utc)
@@ -88,11 +109,15 @@ def test_sync_health_messages():
     assert activity.sync_health([naive], now, today)[0] == "ok"      # SQLite timestamps
 
 
+# Part 2 needs a real PostgreSQL database; without it these tests are skipped.
 PG_URL = os.environ.get("TEST_POSTGRES_URL")
 SQL = (Path(__file__).resolve().parents[1] / "sql" / "phone_upload.sql").read_text()
 pg = pytest.mark.skipif(not PG_URL, reason="set TEST_POSTGRES_URL to run Postgres tests")
 
 
+# Sets up an empty PostgreSQL database the way Supabase is set up: an "anon"
+# role (the public key), our tables, the SQL file run exactly as in the SQL
+# Editor, and row-level security switched on.
 @pytest.fixture
 def pg_engine():
     e = storage.make_engine(PG_URL)
@@ -119,6 +144,7 @@ def pg_engine():
     e.dispose()
 
 
+# Helper: calls submit_activity() as the public key, exactly like the iPhone does.
 def call_as_anon(e, token, csv):
     with e.begin() as c:
         c.execute(text("set local role anon"))
@@ -126,6 +152,7 @@ def call_as_anon(e, token, csv):
 
 
 @pg
+# Uploaded days are saved only for the user who owns the code; re-sending replaces, not duplicates.
 def test_function_saves_days_for_code_owner_only(pg_engine):
     a = storage.UserStore(pg_engine, "google:a"); a.ensure_user()
     b = storage.UserStore(pg_engine, "google:b"); b.ensure_user()
@@ -149,6 +176,7 @@ def test_function_saves_days_for_code_owner_only(pg_engine):
 
 
 @pg
+# Empty and too-large uploads save nothing but are still logged, so the page can warn the user.
 def test_empty_and_oversized_uploads_are_logged(pg_engine):
     a = storage.UserStore(pg_engine, "google:a"); a.ensure_user()
     code = a.create_phone_token()
@@ -163,6 +191,7 @@ def test_empty_and_oversized_uploads_are_logged(pg_engine):
 
 
 @pg
+# Bad rows are skipped and counted; good rows in the same upload are saved.
 def test_bad_rows_skipped_and_good_rows_kept(pg_engine):
     a = storage.UserStore(pg_engine, "google:a"); a.ensure_user()
     code = a.create_phone_token()
@@ -189,6 +218,7 @@ def test_bad_rows_skipped_and_good_rows_kept(pg_engine):
 
 
 @pg
+# A wrong code, or a revoked one, saves nothing.
 def test_wrong_or_revoked_code_saves_nothing(pg_engine):
     a = storage.UserStore(pg_engine, "google:a"); a.ensure_user()
     code = a.create_phone_token()
@@ -202,6 +232,7 @@ def test_wrong_or_revoked_code_saves_nothing(pg_engine):
 
 
 @pg
+# The public key cannot read any table directly (row-level security works).
 def test_public_key_cannot_read_tables(pg_engine):
     a = storage.UserStore(pg_engine, "google:a"); a.ensure_user()
     a.create_phone_token()
@@ -213,6 +244,7 @@ def test_public_key_cannot_read_tables(pg_engine):
 
 
 @pg
+# The database itself refuses changes to a saved questionnaire (Sara's lock, tested here too).
 def test_postgres_refuses_questionnaire_updates(pg_engine):
     """Supabase: the trigger created by init_db (and sql/questionnaire_lock.sql) blocks UPDATE."""
     from sqlalchemy.exc import SQLAlchemyError
